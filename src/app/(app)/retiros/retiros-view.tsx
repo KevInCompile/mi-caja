@@ -24,6 +24,7 @@ import { FiltrosBar } from "@/components/filtros/filtros-bar";
 import { RetirosFiltrosExtra } from "./retiros-filtros-extra";
 import { Paginacion } from "@/components/paginacion";
 import { DescargarCsv } from "@/components/descargar-csv";
+import { MOBILE_FAB_CLASS } from "@/lib/mobile-fab";
 
 type RetiroView = {
   id: string;
@@ -231,7 +232,7 @@ export function RetirosView({
       </Card>
 
       {/* FAB para mobile */}
-      <div className="md:hidden fixed bottom-6 right-6 z-30">
+      <div className={MOBILE_FAB_CLASS}>
         <button
           type="button"
           onClick={() => setOpen(true)}

@@ -20,6 +20,7 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet";
 import { UsuarioForm, UsuarioList } from "./usuario-form";
+import { MOBILE_FAB_CLASS } from "@/lib/mobile-fab";
 
 type UsuarioView = {
   id: string;
@@ -90,7 +91,7 @@ export function UsuariosView({
         </CardContent>
       </Card>
 
-      <div className="md:hidden fixed bottom-6 right-6 z-30">
+      <div className={MOBILE_FAB_CLASS}>
         <Button
           type="button"
           onClick={() => setOpen(true)}

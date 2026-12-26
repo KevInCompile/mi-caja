@@ -15,6 +15,7 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet";
 import { toISODateLocal } from "@/lib/dates";
+import { MOBILE_FAB_CLASS } from "@/lib/mobile-fab";
 import {
   guardarTransferenciaAction,
   type TransferenciaState,
@@ -162,7 +163,7 @@ export function TransferenciaRegistroFab({
   return (
     <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger
-        className="md:hidden fixed bottom-6 right-6 z-30 size-14 rounded-full shadow-lg bg-primary text-primary-foreground hover:bg-primary-hover inline-flex items-center justify-center"
+        className={`${MOBILE_FAB_CLASS} size-14 rounded-full shadow-lg bg-primary text-primary-foreground hover:bg-primary-hover inline-flex items-center justify-center`}
         aria-label="Anotar transferencia"
       >
         <Plus className="size-6" />

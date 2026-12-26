@@ -11,6 +11,7 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet";
+import { MOBILE_FAB_CLASS } from "@/lib/mobile-fab";
 
 /**
  * Patrón para crear registros desde un listado.
@@ -76,7 +77,7 @@ export function FormSheet({
   return (
     <>
       {/* FAB: solo en mobile, hidden en md+ */}
-      <div className="fixed right-6 bottom-24 z-50 md:hidden">
+      <div className={MOBILE_FAB_CLASS}>
         <Button
           type="button"
           onClick={() => setOpen(true)}

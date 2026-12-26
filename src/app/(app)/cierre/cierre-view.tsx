@@ -19,6 +19,7 @@ import { PageHeading } from "@/components/page-heading";
 import { ordenarPorFechaDescendente } from "@/lib/cierre";
 import { formatLongDate, startOfDayUTC, toISODate } from "@/lib/dates";
 import type { CierreDiarioComputed } from "@/lib/calc";
+import { MOBILE_FAB_CLASS } from "@/lib/mobile-fab";
 
 type Pendiente = string;
 
@@ -144,7 +145,7 @@ export function CierreView({
         pendientes={pendientes}
       />
 
-      <div className="fixed right-6 bottom-24 z-50 md:hidden">
+      <div className={MOBILE_FAB_CLASS}>
         <Button
           type="button"
           onClick={() => setOpen(true)}
