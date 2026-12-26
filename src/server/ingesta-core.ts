@@ -116,6 +116,20 @@ export type ResultadoConfirmacion =
   | { ok: true; creados: number; resumen: string }
   | { ok: false; errores: string[] };
 
+/** Estados desde los que todavía se puede confirmar (no terminales). */
+const ESTADOS_CONFIRMABLES: EstadoIngesta[] = [
+  "PENDIENTE",
+  "NECESITA_DATOS",
+  "ERROR",
+];
+
+class ConfirmacionYaAplicada extends Error {
+  constructor() {
+    super("CONFIRMACION_YA_APLICADA");
+    this.name = "ConfirmacionYaAplicada";
+  }
+}
+
 export async function confirmarBorrador(args: {
   borradorId: string;
   tiendaId: string;
@@ -148,133 +162,150 @@ export async function confirmarBorrador(args: {
 
   const porOrden = new Map(borrador.lineas.map((l) => [l.orden, l]));
 
-  await prisma.$transaction(async (tx) => {
-    for (const lista of validacion.lineas) {
-      const linea = porOrden.get(lista.orden);
-      if (!linea) continue;
-      const fecha = lista.fecha;
-      const valor = lista.valor;
+  try {
+    await prisma.$transaction(async (tx) => {
+      // Claim atómico: solo una confirmación concurrente pasa el filtro de
+      // estado previo. Si `count !== 1`, otra request ya lo tomó (o el
+      // borrador ya no es confirmable) y no se crean registros duplicados.
+      const claim = await tx.ingestaBorrador.updateMany({
+        where: {
+          id: borrador.id,
+          tiendaId: args.tiendaId,
+          estado: { in: ESTADOS_CONFIRMABLES },
+        },
+        data: { estado: "CONFIRMADO", confirmadoAt: new Date() },
+      });
+      if (claim.count !== 1) {
+        throw new ConfirmacionYaAplicada();
+      }
 
-      if (lista.tipo === "GASTO") {
-        if (!lista.pagadoCon) continue;
-        const proveedor = await tx.proveedor.upsert({
-          where: {
-            nombre_tiendaId: {
-              nombre: lista.descripcion.trim(),
-              tiendaId: args.tiendaId,
+      for (const lista of validacion.lineas) {
+        const linea = porOrden.get(lista.orden);
+        if (!linea) continue;
+        const fecha = lista.fecha;
+        const valor = lista.valor;
+
+        if (lista.tipo === "GASTO") {
+          if (!lista.pagadoCon) continue;
+          const proveedor = await tx.proveedor.upsert({
+            where: {
+              nombre_tiendaId: {
+                nombre: lista.descripcion.trim(),
+                tiendaId: args.tiendaId,
+              },
             },
-          },
-          update: {},
-          create: { nombre: lista.descripcion.trim(), tiendaId: args.tiendaId },
-        });
+            update: {},
+            create: { nombre: lista.descripcion.trim(), tiendaId: args.tiendaId },
+          });
 
-        const gasto = await tx.gasto.create({
-          data: {
-            fecha,
-            proveedorId: proveedor.id,
-            valor,
-            pagadoCon: lista.pagadoCon,
-            nota: linea.nota,
-            tiendaId: args.tiendaId,
-            userId: args.userId,
-          },
-        });
-        await tx.ingestaLinea.update({
-          where: { id: linea.id },
-          data: { registroId: gasto.id },
-        });
+          const gasto = await tx.gasto.create({
+            data: {
+              fecha,
+              proveedorId: proveedor.id,
+              valor,
+              pagadoCon: lista.pagadoCon,
+              nota: linea.nota,
+              tiendaId: args.tiendaId,
+              userId: args.userId,
+            },
+          });
+          await tx.ingestaLinea.update({
+            where: { id: linea.id },
+            data: { registroId: gasto.id },
+          });
+        }
+
+        if (lista.tipo === "RETIRO") {
+          if (!lista.saleDe) continue;
+          const retiro = await tx.retiro.create({
+            data: {
+              fecha,
+              tipo: linea.tipoRetiro ?? "OTRO",
+              concepto: lista.descripcion.trim(),
+              valor,
+              saleDe: lista.saleDe,
+              nota: linea.nota,
+              tiendaId: args.tiendaId,
+              userId: args.userId,
+            },
+          });
+          await tx.ingestaLinea.update({
+            where: { id: linea.id },
+            data: { registroId: retiro.id },
+          });
+        }
+
+        if (lista.tipo === "CIERRE") {
+          const existente = await tx.cierreDiario.findUnique({
+            where: { fecha_tiendaId: { fecha, tiendaId: args.tiendaId } },
+          });
+          const previos = await tx.cierreDiario.findMany({
+            where: { tiendaId: args.tiendaId, fecha: { lt: fecha } },
+            select: {
+              fecha: true,
+              cajaApertura: true,
+              cajaCierre: true,
+              efectivoGuardado: true,
+              efectivoRealContado: true,
+            },
+          });
+          const sugerida = cajaAperturaPorDefecto(previos, fecha);
+          const datos = cierreConfirmadoDesdeLinea({
+            cajaCierre: valor,
+            cajaAperturaLeida: linea.cajaApertura,
+            efectivoGuardadoLeido: linea.efectivoGuardado,
+            existente,
+            aperturaSugerida: sugerida,
+          });
+          const cierre = await tx.cierreDiario.upsert({
+            where: { fecha_tiendaId: { fecha, tiendaId: args.tiendaId } },
+            update: {
+              cajaCierre: datos.cajaCierre,
+              efectivoGuardado: datos.efectivoGuardado,
+              cajaApertura: datos.cajaApertura,
+              efectivoRealContado: datos.efectivoRealContado,
+              userIdCierre: args.userId,
+            },
+            create: {
+              fecha,
+              cajaApertura: datos.cajaApertura,
+              cajaCierre: datos.cajaCierre,
+              efectivoGuardado: datos.efectivoGuardado,
+              efectivoRealContado: datos.efectivoRealContado,
+              tiendaId: args.tiendaId,
+              userIdCierre: args.userId,
+            },
+          });
+          await tx.ingestaLinea.update({
+            where: { id: linea.id },
+            data: { registroId: cierre.id },
+          });
+        }
+
+        if (lista.tipo === "TRANSFERENCIA") {
+          const transferencia = await tx.transferenciaDia.upsert({
+            where: { fecha_tiendaId: { fecha, tiendaId: args.tiendaId } },
+            update: { total: valor, userId: args.userId },
+            create: {
+              fecha,
+              total: valor,
+              tiendaId: args.tiendaId,
+              userId: args.userId,
+            },
+          });
+          await tx.ingestaLinea.update({
+            where: { id: linea.id },
+            data: { registroId: transferencia.id },
+          });
+        }
       }
-
-      if (lista.tipo === "RETIRO") {
-        if (!lista.saleDe) continue;
-        const retiro = await tx.retiro.create({
-          data: {
-            fecha,
-            tipo: linea.tipoRetiro ?? "OTRO",
-            concepto: lista.descripcion.trim(),
-            valor,
-            saleDe: lista.saleDe,
-            nota: linea.nota,
-            tiendaId: args.tiendaId,
-            userId: args.userId,
-          },
-        });
-        await tx.ingestaLinea.update({
-          where: { id: linea.id },
-          data: { registroId: retiro.id },
-        });
-      }
-
-      if (lista.tipo === "CIERRE") {
-        const existente = await tx.cierreDiario.findUnique({
-          where: { fecha_tiendaId: { fecha, tiendaId: args.tiendaId } },
-        });
-        const previos = await tx.cierreDiario.findMany({
-          where: { tiendaId: args.tiendaId, fecha: { lt: fecha } },
-          select: {
-            fecha: true,
-            cajaApertura: true,
-            cajaCierre: true,
-            efectivoGuardado: true,
-            efectivoRealContado: true,
-          },
-        });
-        const sugerida = cajaAperturaPorDefecto(previos, fecha);
-        const datos = cierreConfirmadoDesdeLinea({
-          cajaCierre: valor,
-          cajaAperturaLeida: linea.cajaApertura,
-          efectivoGuardadoLeido: linea.efectivoGuardado,
-          existente,
-          aperturaSugerida: sugerida,
-        });
-        const cierre = await tx.cierreDiario.upsert({
-          where: { fecha_tiendaId: { fecha, tiendaId: args.tiendaId } },
-          update: {
-            cajaCierre: datos.cajaCierre,
-            efectivoGuardado: datos.efectivoGuardado,
-            cajaApertura: datos.cajaApertura,
-            efectivoRealContado: datos.efectivoRealContado,
-            userIdCierre: args.userId,
-          },
-          create: {
-            fecha,
-            cajaApertura: datos.cajaApertura,
-            cajaCierre: datos.cajaCierre,
-            efectivoGuardado: datos.efectivoGuardado,
-            efectivoRealContado: datos.efectivoRealContado,
-            tiendaId: args.tiendaId,
-            userIdCierre: args.userId,
-          },
-        });
-        await tx.ingestaLinea.update({
-          where: { id: linea.id },
-          data: { registroId: cierre.id },
-        });
-      }
-
-      if (lista.tipo === "TRANSFERENCIA") {
-        const transferencia = await tx.transferenciaDia.upsert({
-          where: { fecha_tiendaId: { fecha, tiendaId: args.tiendaId } },
-          update: { total: valor, userId: args.userId },
-          create: {
-            fecha,
-            total: valor,
-            tiendaId: args.tiendaId,
-            userId: args.userId,
-          },
-        });
-        await tx.ingestaLinea.update({
-          where: { id: linea.id },
-          data: { registroId: transferencia.id },
-        });
-      }
-    }
-
-    await tx.ingestaBorrador.update({
-      where: { id: borrador.id },
-      data: { estado: "CONFIRMADO", confirmadoAt: new Date() },
     });
-  });
+  } catch (e) {
+    if (e instanceof ConfirmacionYaAplicada) {
+      return { ok: false, errores: ["Este borrador ya fue cargado."] };
+    }
+    throw e;
+  }
 
   return {
     ok: true,

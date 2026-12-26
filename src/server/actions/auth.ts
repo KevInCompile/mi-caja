@@ -3,6 +3,9 @@
 import { signIn, signOut } from "@/auth";
 import { AuthError } from "next-auth";
 import { redirect } from "next/navigation";
+import { ipDelCliente } from "@/lib/client-ip";
+import { checkRateLimit, LIMITES } from "@/lib/rate-limit";
+import { sanitizarRutaRedirect } from "@/lib/redirect";
 import { type ActionState } from "./_state";
 
 export type LoginState = ActionState;
@@ -13,7 +16,21 @@ export async function loginAction(
 ): Promise<LoginState> {
   const email = formData.get("email")?.toString() ?? "";
   const password = formData.get("password")?.toString() ?? "";
-  const from = formData.get("from")?.toString() || "/";
+  const from = sanitizarRutaRedirect(formData.get("from")?.toString());
+
+  const ip = await ipDelCliente();
+  const limite = checkRateLimit(
+    `login:${ip}:${email.trim().toLowerCase()}`,
+    LIMITES.login.max,
+    LIMITES.login.windowMs,
+  );
+  if (!limite.ok) {
+    return {
+      ok: false,
+      error: `Demasiados intentos. Espere ${limite.retryAfterSec} segundos e intente de nuevo.`,
+      ts: Date.now(),
+    };
+  }
 
   try {
     await signIn("credentials", {

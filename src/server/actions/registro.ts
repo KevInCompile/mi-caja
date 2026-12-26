@@ -4,6 +4,8 @@ import { hash } from "bcryptjs";
 import { z } from "zod";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
+import { ipDelCliente } from "@/lib/client-ip";
+import { checkRateLimit, LIMITES } from "@/lib/rate-limit";
 import { errState, type ActionState } from "./_state";
 
 export type RegistroState = ActionState;
@@ -36,6 +38,18 @@ export async function registroAction(
   _prev: RegistroState,
   formData: FormData,
 ): Promise<RegistroState> {
+  const ip = await ipDelCliente();
+  const limite = checkRateLimit(
+    `registro:${ip}`,
+    LIMITES.registro.max,
+    LIMITES.registro.windowMs,
+  );
+  if (!limite.ok) {
+    return errState(
+      `Demasiados intentos de registro. Espere ${limite.retryAfterSec} segundos e intente de nuevo.`,
+    );
+  }
+
   const email = formData.get("email")?.toString().trim().toLowerCase();
   const password = formData.get("password")?.toString() ?? "";
   const nombre = formData.get("nombre")?.toString().trim() ?? "";

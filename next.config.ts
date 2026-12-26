@@ -1,6 +1,44 @@
 import type { NextConfig } from "next";
 
+/**
+ * CSP compatible con Next.js 16 (App Router), Tailwind (estilos inline
+ * en runtime) y Recharts (SVG en el mismo origen). Las fuentes van
+ * self-hosted vía `next/font`, sin CDNs externos.
+ *
+ * `unsafe-inline` en script/style es el trade-off sin nonces por request;
+ * `frame-ancestors 'none'` refuerza lo mismo que X-Frame-Options.
+ */
+const CONTENT_SECURITY_POLICY = [
+  "default-src 'self'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "frame-ancestors 'none'",
+  "object-src 'none'",
+  "img-src 'self' data: blob:",
+  "font-src 'self' data:",
+  "style-src 'self' 'unsafe-inline'",
+  "script-src 'self' 'unsafe-inline'",
+  "connect-src 'self'",
+  "upgrade-insecure-requests",
+].join("; ");
+
+const SECURITY_HEADERS = [
+  { key: "Content-Security-Policy", value: CONTENT_SECURITY_POLICY },
+  { key: "X-Content-Type-Options", value: "nosniff" },
+  { key: "X-Frame-Options", value: "DENY" },
+  { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+  {
+    key: "Permissions-Policy",
+    value: "camera=(), microphone=(), geolocation=(), payment=()",
+  },
+  {
+    key: "Strict-Transport-Security",
+    value: "max-age=63072000; includeSubDomains; preload",
+  },
+];
+
 const nextConfig: NextConfig = {
+  poweredByHeader: false,
   experimental: {
     // Habilita forbidden() / unauthorized() helpers
     authInterrupts: true,
@@ -20,6 +58,14 @@ const nextConfig: NextConfig = {
   async redirects() {
     return [
       { source: "/prestamos", destination: "/deudas", permanent: false },
+    ];
+  },
+  async headers() {
+    return [
+      {
+        source: "/:path*",
+        headers: SECURITY_HEADERS,
+      },
     ];
   },
 };

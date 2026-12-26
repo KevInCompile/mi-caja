@@ -5,6 +5,7 @@ import { hash } from "bcryptjs";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { requireAdmin, requireTiendaId } from "@/lib/auth-guard";
+import { revocarVinculosTelegramDeUsuario } from "@/server/telegram-vinculo";
 import { okState, errState, type ActionState } from "./_state";
 
 export type UsuarioState = ActionState;
@@ -59,9 +60,17 @@ export async function toggleUsuarioAction(formData: FormData): Promise<void> {
   if (!u) return;
   if (u.tiendaId !== tiendaId) return;
 
+  const quedaActivo = !u.activo;
   await prisma.user.update({
     where: { id },
-    data: { activo: !u.activo },
+    data: { activo: quedaActivo },
   });
+
+  // Si lo desactivamos, cortamos también sus vínculos de Telegram: si no,
+  // el bot seguiría aceptando fotos con el chat ligado a una cuenta inactiva.
+  if (!quedaActivo) {
+    await revocarVinculosTelegramDeUsuario(id);
+  }
+
   revalidatePath("/usuarios");
 }
