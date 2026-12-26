@@ -37,11 +37,20 @@ vi.mock("next-auth", () => {
     type: string;
     constructor(message?: string) {
       super(message);
-      this.type = "CredentialsSignin";
+      this.type = "AuthError";
       this.name = "AuthError";
     }
   }
-  return { AuthError };
+  class CredentialsSignin extends AuthError {
+    code: string;
+    constructor(code = "credentials") {
+      super("CredentialsSignin");
+      this.type = "CredentialsSignin";
+      this.code = code;
+      this.name = "CredentialsSignin";
+    }
+  }
+  return { AuthError, CredentialsSignin };
 });
 
 vi.mock("next/headers", () => ({
@@ -197,35 +206,140 @@ describe("M2 rate limit (login, registro, vincularChat)", () => {
     expect(sizeRateLimitStoreForTests()).toBeLessThanOrEqual(10_000);
   });
 
-  it("loginAction devuelve error de rate limit sin llamar a signIn", async () => {
-    const { loginAction } = await import("@/server/actions/auth");
-    const { LIMITES } = await import("@/lib/rate-limit");
+  it("authorize bloquea tras el límite sin llamar a prisma.user.findUnique", async () => {
+    const { autorizarCredenciales, RateLimitedSignin } = await import(
+      "@/lib/auth-credentials"
+    );
+    const { LIMITES, resetRateLimitStoreForTests } = await import(
+      "@/lib/rate-limit"
+    );
+    resetRateLimitStoreForTests();
+    userFindUnique.mockResolvedValue(null);
 
-    const redirectErr = new Error("NEXT_REDIRECT");
-    (redirectErr as Error & { digest?: string }).digest =
-      "NEXT_REDIRECT;replace;/;303;";
-    signInMock.mockRejectedValue(redirectErr);
+    const req = new Request("http://localhost/api/auth/callback/credentials", {
+      headers: { "x-forwarded-for": "198.51.100.20" },
+    });
+    const creds = { email: "brute@ejemplo.com", password: "x" };
 
     for (let i = 0; i < LIMITES.login.max; i++) {
-      const fd = new FormData();
-      fd.set("email", "a@b.com");
-      fd.set("password", "x");
-      fd.set("from", "/gastos");
-      try {
-        await loginAction({ ok: true, ts: 0 }, fd);
-      } catch {
-        // signIn redirige con NEXT_REDIRECT en el intento exitoso
-      }
+      await autorizarCredenciales(creds, req);
     }
+    expect(userFindUnique).toHaveBeenCalledTimes(LIMITES.login.max);
 
-    signInMock.mockClear();
+    userFindUnique.mockClear();
+    await expect(autorizarCredenciales(creds, req)).rejects.toBeInstanceOf(
+      RateLimitedSignin,
+    );
+    expect(userFindUnique).not.toHaveBeenCalled();
+  });
+
+  it("authorize sin Request también rate-limita (IP unknown) antes del findUnique", async () => {
+    const { autorizarCredenciales, RateLimitedSignin } = await import(
+      "@/lib/auth-credentials"
+    );
+    const { LIMITES, resetRateLimitStoreForTests } = await import(
+      "@/lib/rate-limit"
+    );
+    resetRateLimitStoreForTests();
+    userFindUnique.mockResolvedValue(null);
+
+    const creds = { email: "sin-req@ejemplo.com", password: "x" };
+    for (let i = 0; i < LIMITES.login.max; i++) {
+      await autorizarCredenciales(creds);
+    }
+    userFindUnique.mockClear();
+    await expect(autorizarCredenciales(creds)).rejects.toBeInstanceOf(
+      RateLimitedSignin,
+    );
+    expect(userFindUnique).not.toHaveBeenCalled();
+  });
+
+  it("loginAction muestra el mensaje de rate limit y no consume un segundo token", async () => {
+    const { loginAction } = await import("@/server/actions/auth");
+    const { RateLimitedSignin } = await import("@/lib/auth-credentials");
+    const {
+      checkRateLimit,
+      resetRateLimitStoreForTests,
+      sizeRateLimitStoreForTests,
+      LIMITES,
+    } = await import("@/lib/rate-limit");
+
+    resetRateLimitStoreForTests();
+    // Un intento previo vía authorize deja 1 entrada en el store.
+    checkRateLimit("login:203.0.113.10:a@b.com", LIMITES.login.max, LIMITES.login.windowMs);
+    const sizeAntes = sizeRateLimitStoreForTests();
+
+    const rateErr = new RateLimitedSignin(77);
+    signInMock.mockRejectedValue(rateErr);
+
     const fd = new FormData();
     fd.set("email", "a@b.com");
     fd.set("password", "x");
     const blocked = await loginAction({ ok: true, ts: 0 }, fd);
+
+    expect(blocked.ok).toBe(false);
+    if (!blocked.ok) {
+      expect(blocked.error).toMatch(/Demasiados intentos/i);
+      expect(blocked.error).toContain("77");
+    }
+    expect(signInMock).toHaveBeenCalledTimes(1);
+    // loginAction no llama checkRateLimit: el store no crece por este intento.
+    expect(sizeRateLimitStoreForTests()).toBe(sizeAntes);
+  });
+
+  it("loginAction no cuenta dos veces: N signIn reales = N tokens, no 2N", async () => {
+    const { loginAction } = await import("@/server/actions/auth");
+    const { autorizarCredenciales } = await import("@/lib/auth-credentials");
+    const { LIMITES, resetRateLimitStoreForTests } = await import(
+      "@/lib/rate-limit"
+    );
+    resetRateLimitStoreForTests();
+    userFindUnique.mockResolvedValue(null);
+
+    const req = new Request("http://localhost/api/auth/callback/credentials", {
+      headers: { "x-forwarded-for": "203.0.113.10" },
+    });
+
+    // Simula lo que haría signIn: delegar en authorize (un solo consume).
+    signInMock.mockImplementation(async (_provider: string, opts: { email: string; password: string }) => {
+      await autorizarCredenciales(
+        { email: opts.email, password: opts.password },
+        req,
+      );
+      const redirectErr = new Error("NEXT_REDIRECT");
+      (redirectErr as Error & { digest?: string }).digest =
+        "NEXT_REDIRECT;replace;/;303;";
+      throw redirectErr;
+    });
+
+    for (let i = 0; i < LIMITES.login.max; i++) {
+      const fd = new FormData();
+      fd.set("email", "doble@ejemplo.com");
+      fd.set("password", "x");
+      try {
+        await loginAction({ ok: true, ts: 0 }, fd);
+      } catch {
+        // redirect tras authorize OK (user null → signIn fallaría en prod;
+        // acá el mock redirige para simular un solo consume por intento)
+      }
+    }
+
+    expect(userFindUnique).toHaveBeenCalledTimes(LIMITES.login.max);
+
+    signInMock.mockImplementation(async (_provider: string, opts: { email: string; password: string }) => {
+      await autorizarCredenciales(
+        { email: opts.email, password: opts.password },
+        req,
+      );
+    });
+    userFindUnique.mockClear();
+    const fd = new FormData();
+    fd.set("email", "doble@ejemplo.com");
+    fd.set("password", "x");
+    const blocked = await loginAction({ ok: true, ts: 0 }, fd);
     expect(blocked.ok).toBe(false);
     if (!blocked.ok) expect(blocked.error).toMatch(/Demasiados intentos/i);
-    expect(signInMock).not.toHaveBeenCalled();
+    expect(userFindUnique).not.toHaveBeenCalled();
   });
 
   it("registroAction bloquea tras superar el límite por IP", async () => {
