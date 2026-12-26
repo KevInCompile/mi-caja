@@ -1,4 +1,3 @@
-import { auth } from "@/auth";
 import { prisma } from "@/lib/db";
 import {
   balanceGeneral,
@@ -35,7 +34,6 @@ type Props = {
 };
 
 export default async function DashboardPage({ searchParams }: Props) {
-  await auth();
   const { id: tiendaId, diaCorte } = await requireTienda();
   // Mismo motor de filtros que las páginas con listas: `?mes=YYYY-MM` gana
   // sobre `desde`/`hasta`, y si no hay nada se usa el mes actual.

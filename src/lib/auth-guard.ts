@@ -31,18 +31,23 @@ type UsuarioVigente = {
   tiendaId: string;
 };
 
-type CargaUsuario =
+export type CargaUsuario =
   | { estado: "ok"; user: UsuarioVigente }
   | { estado: "sin-sesion" }
   | { estado: "expirada" }
   | { estado: "inactiva" };
 
+/** Ruta que borra la cookie de sesión y manda al login con el aviso. */
+export const RUTA_INVALIDAR_SESION = "/api/auth/invalidar-sesion";
+
 /**
  * Una sola consulta a la DB por request (cache de React). El JWT solo sirve
  * para saber *quién* dice ser; existencia, `activo`, rol y tienda salen de
  * la fila actual del usuario.
+ *
+ * Exportada para que `/login` y las APIs puedan decidir sin redirigir.
  */
-const cargarUsuarioVigente = cache(async (): Promise<CargaUsuario> => {
+export const cargarUsuarioVigente = cache(async (): Promise<CargaUsuario> => {
   const session = await auth();
   if (!session?.user?.id) return { estado: "sin-sesion" };
 
@@ -74,6 +79,12 @@ const cargarUsuarioVigente = cache(async (): Promise<CargaUsuario> => {
   };
 });
 
+function redirectInvalidarSesion(reason: "inactive" | "expired"): never {
+  // No ir directo a /login: el JWT seguiría vivo y /login (si solo mirara
+  // auth()) rebotaría a `/` → bucle. La ruta borra la cookie primero.
+  redirect(`${RUTA_INVALIDAR_SESION}?reason=${reason}`);
+}
+
 /**
  * Revalida la sesión contra la DB. Rechaza JWT de usuarios borrados o con
  * `activo = false`. Devuelve `userId`, `tiendaId` y `rol` frescos de la DB.
@@ -81,8 +92,8 @@ const cargarUsuarioVigente = cache(async (): Promise<CargaUsuario> => {
 export async function requireSesionVigente(): Promise<SesionVigente> {
   const carga = await cargarUsuarioVigente();
   if (carga.estado === "sin-sesion") redirect("/login");
-  if (carga.estado === "expirada") redirect("/login?expired=1");
-  if (carga.estado === "inactiva") redirect("/login?inactive=1");
+  if (carga.estado === "expirada") redirectInvalidarSesion("expired");
+  if (carga.estado === "inactiva") redirectInvalidarSesion("inactive");
   return {
     userId: carga.user.id,
     tiendaId: carga.user.tiendaId,
@@ -99,8 +110,8 @@ export async function requireSesionVigente(): Promise<SesionVigente> {
 export async function requireValidUser() {
   const carga = await cargarUsuarioVigente();
   if (carga.estado === "sin-sesion") redirect("/login");
-  if (carga.estado === "expirada") redirect("/login?expired=1");
-  if (carga.estado === "inactiva") redirect("/login?inactive=1");
+  if (carga.estado === "expirada") redirectInvalidarSesion("expired");
+  if (carga.estado === "inactiva") redirectInvalidarSesion("inactive");
   return carga.user;
 }
 

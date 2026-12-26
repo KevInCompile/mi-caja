@@ -1,15 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { renderToStaticMarkup } from "react-dom/server";
+import { createElement } from "react";
 
 /**
- * Comportamiento de la revalidación de sesión contra la DB (A1).
- *
- * El JWT puede seguir válido después de desactivar o bajar de rol a un
- * usuario: estas pruebas fijan que `requireSesionVigente`,
- * `requireTiendaId`, `requireAdminPage` y `/api/exportar` leen la fila
- * actual y rechazan ese JWT stale.
+ * Comportamiento de la revalidación de sesión contra la DB (A1) y del
+ * corte del bucle `/` ↔ `/login` para JWT de usuarios inactivos/borrados.
  */
 
 const authMock = vi.hoisted(() => vi.fn());
+const signOutMock = vi.hoisted(() => vi.fn());
 const userFindUnique = vi.hoisted(() => vi.fn());
 const tiendaFindUnique = vi.hoisted(() => vi.fn());
 const retiroFindMany = vi.hoisted(() => vi.fn());
@@ -26,6 +25,7 @@ vi.mock("react", async (importOriginal) => {
 
 vi.mock("@/auth", () => ({
   auth: authMock,
+  signOut: signOutMock,
 }));
 
 vi.mock("@/lib/db", () => ({
@@ -40,6 +40,11 @@ vi.mock("@/lib/db", () => ({
 
 vi.mock("@/server/cierre-periodo", () => ({
   cargarCierreDelPeriodo: (...args: unknown[]) => cargarCierreDelPeriodo(...args),
+}));
+
+vi.mock("@/app/login/login-form", () => ({
+  LoginForm: ({ from }: { from: string }) =>
+    createElement("div", { "data-testid": "login-form", "data-from": from }, "formulario"),
 }));
 
 vi.mock("next/navigation", () => ({
@@ -97,8 +102,13 @@ const FILA_ACTIVA_ADMIN = {
 const FILA_INACTIVA = { ...FILA_ACTIVA_ADMIN, activo: false };
 const FILA_CAJERO = { ...FILA_ACTIVA_ADMIN, role: "CAJERO" as const };
 
+const INVALIDAR_INACTIVE = "/api/auth/invalidar-sesion?reason=inactive";
+const INVALIDAR_EXPIRED = "/api/auth/invalidar-sesion?reason=expired";
+
 beforeEach(() => {
   authMock.mockReset();
+  signOutMock.mockReset();
+  signOutMock.mockResolvedValue(undefined);
   userFindUnique.mockReset();
   tiendaFindUnique.mockReset();
   retiroFindMany.mockReset();
@@ -113,7 +123,7 @@ beforeEach(() => {
 });
 
 describe("requireSesionVigente / requireTiendaId / requireAdminPage", () => {
-  it("rechaza un JWT válido de usuario con activo=false", async () => {
+  it("manda a invalidar-sesion un JWT válido de usuario con activo=false", async () => {
     authMock.mockResolvedValue(JWT_ADMIN);
     userFindUnique.mockResolvedValue(FILA_INACTIVA);
 
@@ -123,17 +133,17 @@ describe("requireSesionVigente / requireTiendaId / requireAdminPage", () => {
       requireAdminPage,
     } = await import("@/lib/auth-guard");
 
-    await expectRedirect(() => requireSesionVigente(), "/login?inactive=1");
-    await expectRedirect(() => requireTiendaId(), "/login?inactive=1");
-    await expectRedirect(() => requireAdminPage(), "/login?inactive=1");
+    await expectRedirect(() => requireSesionVigente(), INVALIDAR_INACTIVE);
+    await expectRedirect(() => requireTiendaId(), INVALIDAR_INACTIVE);
+    await expectRedirect(() => requireAdminPage(), INVALIDAR_INACTIVE);
   });
 
-  it("rechaza un JWT de usuario borrado en la DB", async () => {
+  it("manda a invalidar-sesion un JWT de usuario borrado en la DB", async () => {
     authMock.mockResolvedValue(JWT_ADMIN);
     userFindUnique.mockResolvedValue(null);
 
     const { requireSesionVigente } = await import("@/lib/auth-guard");
-    await expectRedirect(() => requireSesionVigente(), "/login?expired=1");
+    await expectRedirect(() => requireSesionVigente(), INVALIDAR_EXPIRED);
   });
 
   it("devuelve userId, tiendaId y rol frescos de la DB (no del JWT)", async () => {
@@ -168,27 +178,39 @@ describe("requireSesionVigente / requireTiendaId / requireAdminPage", () => {
     const { requireAdminPage, requireSesionVigente } =
       await import("@/lib/auth-guard");
 
-    // La sesión sigue vigente como cajero…
     await expect(requireSesionVigente()).resolves.toEqual({
       userId: "user-1",
       tiendaId: "tienda-1",
       rol: "CAJERO",
     });
-    // …pero la página de admin no lo deja pasar.
     await expectRedirect(() => requireAdminPage(), "/forbidden");
   });
 });
 
 describe("GET /api/exportar", () => {
-  it("rechaza exportación cuando el usuario está inactivo (JWT todavía válido)", async () => {
+  it("responde 401 JSON cuando el usuario está inactivo (JWT todavía válido)", async () => {
     authMock.mockResolvedValue(JWT_ADMIN);
     userFindUnique.mockResolvedValue(FILA_INACTIVA);
 
     const { GET } = await import("@/app/api/exportar/route");
-    await expectRedirect(
-      () => GET(new Request("http://localhost/api/exportar?archivo=gastos")),
-      "/login?inactive=1",
+    const res = await GET(
+      new Request("http://localhost/api/exportar?archivo=gastos"),
     );
+    expect(res.status).toBe(401);
+    expect(await res.json()).toEqual({ error: "unauthorized" });
+    expect(gastoFindMany).not.toHaveBeenCalled();
+  });
+
+  it("responde 401 JSON cuando el usuario fue borrado de la DB", async () => {
+    authMock.mockResolvedValue(JWT_ADMIN);
+    userFindUnique.mockResolvedValue(null);
+
+    const { GET } = await import("@/app/api/exportar/route");
+    const res = await GET(
+      new Request("http://localhost/api/exportar?archivo=gastos"),
+    );
+    expect(res.status).toBe(401);
+    expect(await res.json()).toEqual({ error: "unauthorized" });
   });
 
   it("responde 403 en export admin si el rol en DB es CAJERO (JWT decía ADMIN)", async () => {
@@ -226,5 +248,99 @@ describe("GET /api/exportar", () => {
     expect(res.status).toBe(200);
     expect(res.headers.get("Content-Type")).toMatch(/text\/csv/);
     expect(gastoFindMany).toHaveBeenCalled();
+  });
+});
+
+describe("/login no rebota a / con JWT inactivo o borrado", () => {
+  it("renderiza el formulario (no redirect) si el JWT es de un usuario inactivo", async () => {
+    authMock.mockResolvedValue(JWT_ADMIN);
+    userFindUnique.mockResolvedValue(FILA_INACTIVA);
+
+    const LoginPage = (await import("@/app/login/page")).default;
+    const tree = await LoginPage({
+      searchParams: Promise.resolve({ inactive: "1", from: "/retiros" }),
+    });
+    const html = renderToStaticMarkup(tree);
+    expect(html).toContain("formulario");
+    expect(html).toContain("desactivado");
+  });
+
+  it("renderiza el formulario (no redirect) si el JWT es de un usuario borrado", async () => {
+    authMock.mockResolvedValue(JWT_ADMIN);
+    userFindUnique.mockResolvedValue(null);
+
+    const LoginPage = (await import("@/app/login/page")).default;
+    const tree = await LoginPage({
+      searchParams: Promise.resolve({ expired: "1" }),
+    });
+    const html = renderToStaticMarkup(tree);
+    expect(html).toContain("formulario");
+    expect(html).toContain("desactualizada");
+  });
+
+  it("sí redirige a / si el usuario sigue activo en la DB", async () => {
+    authMock.mockResolvedValue(JWT_ADMIN);
+    userFindUnique.mockResolvedValue(FILA_ACTIVA_ADMIN);
+
+    const LoginPage = (await import("@/app/login/page")).default;
+    await expectRedirect(
+      () =>
+        LoginPage({
+          searchParams: Promise.resolve({ from: "/gastos" }),
+        }),
+      "/gastos",
+    );
+  });
+});
+
+describe("GET /api/auth/invalidar-sesion", () => {
+  it("limpia la cookie de sesión y redirige a /login?inactive=1", async () => {
+    const { GET } = await import("@/app/api/auth/invalidar-sesion/route");
+    const res = await GET(
+      new Request("http://localhost/api/auth/invalidar-sesion?reason=inactive"),
+    );
+    expect(res.status).toBe(307);
+    expect(res.headers.get("location")).toBe(
+      "http://localhost/login?inactive=1",
+    );
+    expect(signOutMock).toHaveBeenCalledWith({ redirect: false });
+    const setCookie = res.headers.getSetCookie?.() ?? [];
+    const joined = setCookie.join("\n");
+    expect(joined).toMatch(/authjs\.session-token=/);
+    expect(joined).toMatch(/Max-Age=0|max-age=0/i);
+  });
+
+  it("limpia la cookie y redirige a /login?expired=1", async () => {
+    const { GET } = await import("@/app/api/auth/invalidar-sesion/route");
+    const res = await GET(
+      new Request("http://localhost/api/auth/invalidar-sesion?reason=expired"),
+    );
+    expect(res.status).toBe(307);
+    expect(res.headers.get("location")).toBe(
+      "http://localhost/login?expired=1",
+    );
+  });
+
+  it("normaliza un reason desconocido a expired", async () => {
+    const { GET } = await import("@/app/api/auth/invalidar-sesion/route");
+    const res = await GET(
+      new Request(
+        "http://localhost/api/auth/invalidar-sesion?reason=whatever",
+      ),
+    );
+    expect(res.status).toBe(307);
+    expect(res.headers.get("location")).toBe(
+      "http://localhost/login?expired=1",
+    );
+  });
+
+  it("normalizarRazonInvalidacion solo acepta inactive|expired", async () => {
+    const { normalizarRazonInvalidacion } = await import(
+      "@/lib/invalidar-sesion"
+    );
+    expect(normalizarRazonInvalidacion("inactive")).toBe("inactive");
+    expect(normalizarRazonInvalidacion("expired")).toBe("expired");
+    expect(normalizarRazonInvalidacion(null)).toBe("expired");
+    expect(normalizarRazonInvalidacion("admin")).toBe("expired");
   });
 });
