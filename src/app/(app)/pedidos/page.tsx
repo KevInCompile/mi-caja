@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/db";
-import { requireTiendaId } from "@/lib/auth-guard";
+import { requireAdminPage, requireTiendaId } from "@/lib/auth-guard";
 import { PedidosView } from "./pedidos-view";
 
 type PedidoViewRow = {
@@ -11,6 +11,7 @@ type PedidoViewRow = {
 };
 
 export default async function PedidosPage() {
+  await requireAdminPage();
   const tiendaId = await requireTiendaId();
   const pedidos = await prisma.pedidoNota.findMany({
     where: { tiendaId },

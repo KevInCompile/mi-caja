@@ -1,18 +1,50 @@
 import "server-only";
+import { cache } from "react";
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/db";
 import { normalizarDiaCorte } from "@/lib/dates";
 
+export type AppRole = "ADMIN" | "CAJERO";
+
 /**
- * Devuelve el user validado contra la DB, o redirige al login si la sesión
- * está stale (típicamente porque la DB se reseteó y los user IDs cambiaron).
+ * Datos de sesión tomados de la base (no del JWT).
  *
- * Usar en TODOS los server actions que mutan datos con `userId` como FK.
+ * El JWT puede quedar desactualizado si el admin desactiva al usuario o le
+ * cambia el rol: por eso las lecturas y páginas críticas revalidan contra
+ * la DB en cada request. No hace falta un `sessionVersion` en el schema —
+ * esta revalidación + `session.maxAge` de 12 h cierran la ventana del JWT
+ * stale sin migración en producción.
  */
-export async function requireValidUser() {
+export type SesionVigente = {
+  userId: string;
+  tiendaId: string;
+  rol: AppRole;
+};
+
+type UsuarioVigente = {
+  id: string;
+  role: AppRole;
+  nombre: string;
+  email: string;
+  activo: true;
+  tiendaId: string;
+};
+
+type CargaUsuario =
+  | { estado: "ok"; user: UsuarioVigente }
+  | { estado: "sin-sesion" }
+  | { estado: "expirada" }
+  | { estado: "inactiva" };
+
+/**
+ * Una sola consulta a la DB por request (cache de React). El JWT solo sirve
+ * para saber *quién* dice ser; existencia, `activo`, rol y tienda salen de
+ * la fila actual del usuario.
+ */
+const cargarUsuarioVigente = cache(async (): Promise<CargaUsuario> => {
   const session = await auth();
-  if (!session?.user?.id) redirect("/login");
+  if (!session?.user?.id) return { estado: "sin-sesion" };
 
   const user = await prisma.user.findUnique({
     where: { id: session.user.id },
@@ -25,13 +57,51 @@ export async function requireValidUser() {
       tiendaId: true,
     },
   });
-  if (!user) {
-    // Sesión apunta a un user que ya no existe (ej: DB reseteada).
-    // Forzar re-login.
-    redirect("/login?expired=1");
-  }
-  if (!user.activo) redirect("/login?inactive=1");
-  return user;
+
+  if (!user) return { estado: "expirada" };
+  if (!user.activo) return { estado: "inactiva" };
+
+  return {
+    estado: "ok",
+    user: {
+      id: user.id,
+      role: user.role,
+      nombre: user.nombre,
+      email: user.email,
+      activo: true,
+      tiendaId: user.tiendaId,
+    },
+  };
+});
+
+/**
+ * Revalida la sesión contra la DB. Rechaza JWT de usuarios borrados o con
+ * `activo = false`. Devuelve `userId`, `tiendaId` y `rol` frescos de la DB.
+ */
+export async function requireSesionVigente(): Promise<SesionVigente> {
+  const carga = await cargarUsuarioVigente();
+  if (carga.estado === "sin-sesion") redirect("/login");
+  if (carga.estado === "expirada") redirect("/login?expired=1");
+  if (carga.estado === "inactiva") redirect("/login?inactive=1");
+  return {
+    userId: carga.user.id,
+    tiendaId: carga.user.tiendaId,
+    rol: carga.user.role,
+  };
+}
+
+/**
+ * Devuelve el user validado contra la DB, o redirige al login si la sesión
+ * está stale (típicamente porque la DB se reseteó y los user IDs cambiaron).
+ *
+ * Usar en TODOS los server actions que mutan datos con `userId` como FK.
+ */
+export async function requireValidUser() {
+  const carga = await cargarUsuarioVigente();
+  if (carga.estado === "sin-sesion") redirect("/login");
+  if (carga.estado === "expirada") redirect("/login?expired=1");
+  if (carga.estado === "inactiva") redirect("/login?inactive=1");
+  return carga.user;
 }
 
 export async function requireAdmin() {
@@ -43,35 +113,30 @@ export async function requireAdmin() {
 }
 
 /**
- * Helper para obtener el tiendaId del user actual (de la sesión).
- * Cacheado por request.
- *
- * Si el user no tiene sesión o su tiendaId no está en la sesión, retorna null.
+ * Para páginas solo-ADMIN: revalida contra la DB y, si el rol vigente no es
+ * ADMIN, manda a `/forbidden` (aunque el JWT todavía diga ADMIN).
  */
-import { cache } from "react";
+export async function requireAdminPage(): Promise<SesionVigente> {
+  const sesion = await requireSesionVigente();
+  if (sesion.rol !== "ADMIN") redirect("/forbidden");
+  return sesion;
+}
 
+/**
+ * Helper para obtener el tiendaId del user actual (de la DB, no del JWT).
+ * Cacheado por request. Redirige si la sesión no está vigente.
+ */
 export const getTiendaId = cache(async (): Promise<string | null> => {
-  const session = await auth();
-  if (!session?.user?.id) return null;
-  // Priorizar el tiendaId de la sesión (más rápido), pero verificar contra la DB
-  if (session.user.tiendaId) {
-    return session.user.tiendaId;
-  }
-  // Fallback: buscar en DB
-  const user = await prisma.user.findUnique({
-    where: { id: session.user.id },
-    select: { tiendaId: true },
-  });
-  return user?.tiendaId ?? null;
+  const { tiendaId } = await requireSesionVigente();
+  return tiendaId;
 });
 
 /**
- * Requiere que haya un tiendaId en la sesión. Redirige a /login si no.
+ * Requiere que haya un tiendaId vigente en la DB. Redirige a /login si no.
  * Usar en server actions y pages que necesitan saber la tienda.
  */
 export async function requireTiendaId(): Promise<string> {
-  const tiendaId = await getTiendaId();
-  if (!tiendaId) redirect("/login");
+  const { tiendaId } = await requireSesionVigente();
   return tiendaId;
 }
 
@@ -87,8 +152,7 @@ export async function requireTienda(): Promise<{
   nombre: string;
   diaCorte: number;
 }> {
-  const tiendaId = await getTiendaId();
-  if (!tiendaId) redirect("/login");
+  const { tiendaId } = await requireSesionVigente();
   const tienda = await prisma.tienda.findUnique({
     where: { id: tiendaId },
     select: { id: true, nombre: true, diaCorte: true },

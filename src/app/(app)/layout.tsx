@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { redirect } from "next/navigation";
-import { auth } from "@/auth";
 import { prisma } from "@/lib/db";
+import { requireSesionVigente, requireValidUser } from "@/lib/auth-guard";
 import { logoutAction } from "@/server/actions/auth";
 import { Button } from "@/components/ui/button";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -34,34 +33,32 @@ const ROLE_LABEL: Record<string, string> = {
  * Shell de la app autenticada: lateral fijo de desktop + columna principal
  * (barra superior y contenido). El padding de página vive en cada `page.tsx`
  * (`p-4 md:p-10`), acá no se agrega ninguno.
+ *
+ * Rol y tienda salen de la DB (`requireSesionVigente`), no del JWT: un
+ * cajero demovido no sigue viendo el menú de admin.
  */
 export default async function AppLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
-  const session = await auth();
-  if (!session?.user) redirect("/login");
-  const isAdmin = session.user.role === "ADMIN";
-  const roleLabel = ROLE_LABEL[session.user.role] ?? "Cajero";
+  const [sesion, user] = await Promise.all([
+    requireSesionVigente(),
+    requireValidUser(),
+  ]);
+  const isAdmin = sesion.rol === "ADMIN";
+  const roleLabel = ROLE_LABEL[sesion.rol] ?? "Cajero";
 
-  // Traer el nombre de la tienda del user, su día de corte y los períodos
-  // con datos (para el selector de mes de la barra superior).
-  const user = await prisma.user.findUnique({
-    where: { id: session.user.id },
-    select: {
-      tiendaId: true,
-      tienda: { select: { nombre: true, diaCorte: true, direccion: true } },
-    },
+  // Nombre de la tienda y día de corte para el selector de mes.
+  const tienda = await prisma.tienda.findUnique({
+    where: { id: sesion.tiendaId },
+    select: { nombre: true, diaCorte: true, direccion: true },
   });
-  const nombreTienda = user?.tienda?.nombre ?? "";
-  const detalleTienda = user?.tienda?.direccion?.trim() || "Su minimarket";
-  const diaCorte = normalizarDiaCorte(user?.tienda?.diaCorte);
+  const nombreTienda = tienda?.nombre ?? "";
+  const detalleTienda = tienda?.direccion?.trim() || "Su minimarket";
+  const diaCorte = normalizarDiaCorte(tienda?.diaCorte);
 
-  const mesesConDatos = await obtenerMesesConDatos(
-    user?.tiendaId ?? "",
-    diaCorte,
-  );
+  const mesesConDatos = await obtenerMesesConDatos(sesion.tiendaId, diaCorte);
   const mesOptions = mesesConDatos.map((k) => ({
     value: k,
     label: etiquetaPeriodo(k, diaCorte) ?? k,
@@ -70,19 +67,15 @@ export default async function AppLayout({
   // 'hoy' lo calcula el server para que el selector del cliente use el
   // mismo valor y no haya mismatch de hidratación en el borde del corte.
   const hoy = toISODate(startOfDayUTC(new Date()));
-  const badges: NavBadges = user?.tiendaId
-    ? await badgesDeTienda(user.tiendaId, diaCorte)
-    : { borradores: 0, deudas: 0, alertaCierre: false };
-  const inicial = inicialesDe(session.user.name);
+  const badges: NavBadges = await badgesDeTienda(sesion.tiendaId, diaCorte);
+  const inicial = inicialesDe(user.nombre);
 
-  const { avisos: avisosDerivados } = user?.tiendaId
-    ? await avisosDeTienda(
-        user.tiendaId,
-        session.user.id,
-        session.user.role,
-        diaCorte,
-      )
-    : { avisos: [] };
+  const { avisos: avisosDerivados } = await avisosDeTienda(
+    sesion.tiendaId,
+    sesion.userId,
+    sesion.rol,
+    diaCorte,
+  );
   const avisos: AvisoVista[] = avisosDerivados.map((a) => ({
     clave: a.clave,
     titulo: a.titulo,
@@ -134,7 +127,7 @@ export default async function AppLayout({
             </div>
             <div className="min-w-0 flex-1">
               <div className="truncate text-[13px] font-semibold">
-                {session.user.name}
+                {user.nombre}
               </div>
               <div className="truncate text-xs text-sidebar-muted">
                 {roleLabel}

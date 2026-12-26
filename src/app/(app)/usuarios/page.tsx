@@ -1,10 +1,12 @@
 import { prisma } from "@/lib/db";
-import { auth } from "@/auth";
-import { requireTiendaId } from "@/lib/auth-guard";
+import { requireAdminPage, requireTiendaId } from "@/lib/auth-guard";
 import { UsuariosView } from "./usuarios-view";
 
 export default async function UsuariosPage() {
-  const [session, tiendaId] = await Promise.all([auth(), requireTiendaId()]);
+  const [sesion, tiendaId] = await Promise.all([
+    requireAdminPage(),
+    requireTiendaId(),
+  ]);
   const usuarios = await prisma.user.findMany({
     where: { tiendaId },
     orderBy: [{ activo: "desc" }, { nombre: "asc" }],
@@ -20,7 +22,7 @@ export default async function UsuariosPage() {
           role: u.role,
           activo: u.activo,
         }))}
-        currentUserId={session?.user?.id ?? ""}
+        currentUserId={sesion.userId}
       />
     </div>
   );

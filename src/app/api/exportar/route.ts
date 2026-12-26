@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { requireTienda, requireValidUser } from "@/lib/auth-guard";
+import { requireSesionVigente, requireTienda } from "@/lib/auth-guard";
 import {
   parseFiltrosComunes,
   parseMultiParam,
@@ -12,6 +12,19 @@ import { toISODate } from "@/lib/dates";
 import { cargarCierreDelPeriodo } from "@/server/cierre-periodo";
 
 export const dynamic = "force-dynamic";
+
+/**
+ * Exportaciones que siguen la matriz de roles de la app (mismas rutas
+ * ADMIN_ONLY del proxy). El rol se toma de la DB vía requireSesionVigente,
+ * no del JWT.
+ */
+const EXPORTS_SOLO_ADMIN = new Set([
+  "retiros",
+  "pedidos",
+  "proveedores",
+  "deudas",
+  "usuarios",
+]);
 
 const PAGADO: Record<string, string> = {
   CAJA: "Caja",
@@ -44,6 +57,9 @@ function respuesta(nombre: string, filas: Array<Array<string | number | null>>) 
 }
 
 export async function GET(req: Request) {
+  // Toda exportación exige sesión vigente en DB (activo + tienda reales).
+  const sesion = await requireSesionVigente();
+
   const url = new URL(req.url);
   const tipo = url.searchParams.get("archivo");
   const entradas = [...url.searchParams.entries()];
@@ -55,6 +71,10 @@ export async function GET(req: Request) {
     else params[key] = [previo, value];
   }
 
+  if (tipo && EXPORTS_SOLO_ADMIN.has(tipo) && sesion.rol !== "ADMIN") {
+    return NextResponse.json({ error: "forbidden" }, { status: 403 });
+  }
+
   const { id: tiendaId, diaCorte } = await requireTienda();
   const filtros = await parseFiltrosComunes(
     Promise.resolve(params),
@@ -63,10 +83,6 @@ export async function GET(req: Request) {
   );
 
   if (tipo === "retiros") {
-    const user = await requireValidUser();
-    if (user.role !== "ADMIN") {
-      return NextResponse.json({ error: "forbidden" }, { status: 403 });
-    }
     const retiros = await prisma.retiro.findMany({
       where: whereRetiros({
         tiendaId,

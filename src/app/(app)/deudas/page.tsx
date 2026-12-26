@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/db";
-import { requireTiendaId } from "@/lib/auth-guard";
+import { requireAdminPage, requireTiendaId } from "@/lib/auth-guard";
 import { DeudasView } from "./deudas-view";
 import {
   filtraDeudas,
@@ -17,6 +17,7 @@ type Props = {
 };
 
 export default async function DeudasPage({ searchParams }: Props) {
+  await requireAdminPage();
   const tiendaId = await requireTiendaId();
   const params = await searchParams;
   const estado = parseEstadoDeuda(params.estado);
