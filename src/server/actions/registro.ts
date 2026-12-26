@@ -66,7 +66,12 @@ export async function registroAction(
     prisma.user.findUnique({ where: { email: parsed.data.email } }),
     prisma.tienda.findUnique({ where: { slug: parsed.data.slug } }),
   ]);
-  if (existingEmail) return errState("Ya existe un usuario con ese email.");
+  // Mensaje genérico: no revelar si el email ya está registrado (enumeración).
+  if (existingEmail) {
+    return errState(
+      "No se pudo completar el registro. Revise los datos e intente de nuevo.",
+    );
+  }
   if (existingSlug)
     return errState("Ya existe una tienda con ese identificador. Elija otro.");
 

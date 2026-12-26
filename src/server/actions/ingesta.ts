@@ -3,7 +3,13 @@
 import { revalidatePath } from "next/cache";
 import { requireValidUser, requireTiendaId } from "@/lib/auth-guard";
 import { fromISODate } from "@/lib/dates";
-import { parsearValorCOP, normalizaPagadoCon, normalizaSaleDe, normalizaTipoRetiro } from "@/lib/ingesta";
+import {
+  mimeImagenPorMagicBytes,
+  parsearValorCOP,
+  normalizaPagadoCon,
+  normalizaSaleDe,
+  normalizaTipoRetiro,
+} from "@/lib/ingesta";
 import {
   confirmarBorrador,
   crearBorradorDesdeImagen,
@@ -15,7 +21,6 @@ import { okState, errState, type ActionState } from "./_state";
 
 export type IngestaState = ActionState;
 
-const MIMES_PERMITIDOS = ["image/jpeg", "image/png", "image/webp"];
 const MAX_BYTES = 8 * 1024 * 1024;
 
 function revalidarIngesta() {
@@ -88,18 +93,19 @@ export async function subirFotoAction(
   if (!(archivo instanceof File) || archivo.size === 0) {
     return errState("Suba una foto.", "foto");
   }
-  if (!MIMES_PERMITIDOS.includes(archivo.type)) {
-    return errState("La foto tiene que ser JPG, PNG o WebP.", "foto");
-  }
   if (archivo.size > MAX_BYTES) {
     return errState("La foto pesa más de 8 MB. Pruebe con una más liviana.", "foto");
   }
 
   const imagen = Buffer.from(await archivo.arrayBuffer());
+  const mimeReal = mimeImagenPorMagicBytes(imagen);
+  if (!mimeReal) {
+    return errState("La foto tiene que ser JPG, PNG o WebP.", "foto");
+  }
 
   const borrador = await crearBorradorDesdeImagen({
     imagen,
-    mimeType: archivo.type,
+    mimeType: mimeReal,
     origen: "APP",
     tiendaId,
     userId: user.id,

@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import type { PagadoCon } from "@prisma/client";
+import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { fromISODate } from "@/lib/dates";
 import { requireValidUser, requireAdmin, requireTiendaId } from "@/lib/auth-guard";
@@ -178,17 +179,21 @@ export async function crearGastoAction(
   return okState();
 }
 
-type GastoSnapshot = {
-  id: string;
-  fecha: string;
-  proveedorId: string;
-  valor: number;
-  pagadoCon: "CAJA" | "EFECTIVO" | "TRANSFERENCIA";
-  nota: string | null;
-  userId: string;
-  tiendaId: string;
-  proveedorNombre: string;
-};
+const gastoSnapshotSchema = z
+  .object({
+    id: z.string().min(1).max(100),
+    fecha: z.string().datetime(),
+    proveedorId: z.string().min(1).max(100),
+    valor: z.number().int().positive().max(2_147_483_647),
+    pagadoCon: z.enum(["CAJA", "EFECTIVO", "TRANSFERENCIA"]),
+    nota: z.string().max(2000).nullable(),
+    userId: z.string().min(1).max(100),
+    tiendaId: z.string().min(1).max(100),
+    proveedorNombre: z.string().min(1).max(200),
+  })
+  .strict();
+
+type GastoSnapshot = z.infer<typeof gastoSnapshotSchema>;
 
 export async function eliminarGastoAction(
   formData: FormData,
@@ -231,32 +236,38 @@ export async function eliminarGastoAction(
 }
 
 export async function restaurarGastoAction(
-  snapshot: GastoSnapshot,
+  snapshot: unknown,
 ): Promise<GastoState> {
   const user = await requireAdmin();
   const tiendaId = await requireTiendaId();
 
+  const parsed = gastoSnapshotSchema.safeParse(snapshot);
+  if (!parsed.success) {
+    return errState("No se pudo deshacer: los datos del gasto no son válidos.");
+  }
+  const snap = parsed.data;
+
   // El snapshot viene del cliente (via el boton "Deshacer"), asi que su
   // tiendaId no es confiable: se valida contra la sesion y se escribe
   // siempre con el de la sesion.
-  if (!snapshotEsDeEstaTienda(snapshot.tiendaId, tiendaId)) {
+  if (!snapshotEsDeEstaTienda(snap.tiendaId, tiendaId)) {
     return errState("No tiene permisos para restaurar este gasto.");
   }
 
   const proveedor = await prisma.proveedor.upsert({
-    where: { nombre_tiendaId: { nombre: snapshot.proveedorNombre, tiendaId } },
+    where: { nombre_tiendaId: { nombre: snap.proveedorNombre, tiendaId } },
     update: {},
-    create: { nombre: snapshot.proveedorNombre, tiendaId },
+    create: { nombre: snap.proveedorNombre, tiendaId },
   });
 
   await prisma.gasto.create({
     data: {
-      id: snapshot.id,
-      fecha: new Date(snapshot.fecha),
+      id: snap.id,
+      fecha: new Date(snap.fecha),
       proveedorId: proveedor.id,
-      valor: snapshot.valor,
-      pagadoCon: snapshot.pagadoCon,
-      nota: snapshot.nota,
+      valor: snap.valor,
+      pagadoCon: snap.pagadoCon,
+      nota: snap.nota,
       userId: user.id,
       tiendaId,
     },
