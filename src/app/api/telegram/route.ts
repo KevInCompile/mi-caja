@@ -1,5 +1,4 @@
 import { NextResponse } from "next/server";
-import { prisma } from "@/lib/db";
 import { proximaDuda, resumenLineas, camposFaltantes } from "@/lib/ingesta";
 import {
   botonesDeCampos,
@@ -11,7 +10,6 @@ import {
 } from "@/lib/telegram-dialogo";
 import {
   chatIdDeUpdate,
-  codigoVigente,
   fotoDeUpdate,
   comandoEnChatVinculado,
   parseComandoTelegram,
@@ -33,6 +31,11 @@ import {
   enviarMensaje,
   responderCallback,
 } from "@/server/telegram-api";
+import {
+  vinculoDelChat,
+  vincularChat,
+  type VinculoActivo,
+} from "@/server/telegram-vinculo";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -57,39 +60,8 @@ const SIN_VINCULO = `Este chat no está vinculado a ninguna tienda.
 Entre a Configuración en la app, genere un código de vinculación y envíemelo
 aquí (son 6 caracteres).`;
 
-type Vinculo = { id: string; tiendaId: string; userId: string };
-
-async function vinculoDelChat(chatId: string): Promise<Vinculo | null> {
-  return prisma.telegramVinculo.findFirst({
-    where: { chatId, activo: true, vinculadoAt: { not: null } },
-    select: { id: true, tiendaId: true, userId: true },
-  });
-}
-
-async function vincularChat(chatId: string, codigo: string): Promise<string> {
-  const yaVinculado = await vinculoDelChat(chatId);
-  if (yaVinculado) return "Este chat ya estaba vinculado. Envíeme una foto.";
-
-  const candidato = await prisma.telegramVinculo.findFirst({
-    where: { codigo, chatId: null },
-    select: { id: true, codigoExpiraAt: true },
-  });
-  if (!candidato || !codigoVigente(candidato.codigoExpiraAt, new Date())) {
-    return "Ese código no sirve o ya venció. Genere uno nuevo en Configuración.";
-  }
-
-  await prisma.telegramVinculo.update({
-    where: { id: candidato.id },
-    data: { chatId, codigo: null, codigoExpiraAt: null, vinculadoAt: new Date() },
-  });
-
-  return "Listo, este chat quedó vinculado. Envíeme la foto del día y le propongo los registros.";
-}
-
-
-
 async function manejarFoto(
-  vinculo: Vinculo,
+  vinculo: VinculoActivo,
   chatId: string,
   fileId: string,
 ): Promise<void> {
@@ -309,7 +281,7 @@ async function manejarCallback(update: {
  * enterradas: seguían pendientes pero no había forma de llegar a ellas.
  */
 async function manejarBorradores(
-  vinculo: Vinculo,
+  vinculo: VinculoActivo,
   chatId: string,
 ): Promise<void> {
   const pendientes = await borradoresPendientesDelChat({
@@ -355,7 +327,7 @@ function fechaCorta(fecha: Date): string {
  * abierta, no se adivina: se le dice qué puede hacer.
  */
 async function manejarTexto(
-  vinculo: Vinculo,
+  vinculo: VinculoActivo,
   chatId: string,
   texto: string,
 ): Promise<void> {

@@ -8,6 +8,7 @@ import {
   Hoja,
   MarcaCuaderno,
 } from "@/components/cuaderno";
+import { sanitizarRutaRedirect } from "@/lib/redirect";
 import { metadataPrivada } from "@/lib/seo";
 import { LoginForm } from "./login-form";
 
@@ -27,11 +28,12 @@ type Props = {
 
 export default async function LoginPage({ searchParams }: Props) {
   const { from, expired, inactive, registrado } = await searchParams;
+  const destino = sanitizarRutaRedirect(from);
   // Solo redirigir si el usuario sigue válido en la DB. Un JWT de usuario
   // desactivado/borrado no debe botar a `/` (eso arma el bucle con el layout).
   const carga = await cargarUsuarioVigente();
   if (carga.estado === "ok") {
-    redirect(from || "/");
+    redirect(destino);
   }
 
   const notice =
@@ -68,7 +70,7 @@ export default async function LoginPage({ searchParams }: Props) {
             </div>
           ) : null}
 
-          <LoginForm from={from ?? "/"} />
+          <LoginForm from={destino} />
         </Hoja>
 
         <div className="mt-7 text-center">

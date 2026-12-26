@@ -7,20 +7,25 @@ import { fromISODate, toISODate, startOfDayUTC } from "@/lib/dates";
 import { requireValidUser, requireAdmin, requireTiendaId } from "@/lib/auth-guard";
 import { okState, errState, type ActionState } from "./_state";
 import { validaConstancia } from "@/lib/cierre-constancia";
+import {
+  parseMoneyString,
+  parseOptionalMoneyString,
+} from "@/lib/cierre-money";
 import { descuadreDelDia } from "@/server/descuadre";
 
 export type CierreState = ActionState;
 
 const moneyString = z
   .string()
-  .transform((s) => s.replace(/[^0-9-]/g, ""))
-  .refine((s) => s === "" || /^-?\d+$/.test(s), { message: "Número inválido" })
-  .transform((s) => (s === "" ? 0 : Number(s)));
+  .transform((s) => parseMoneyString(s))
+  .refine((n): n is number => n !== null, { message: "Número inválido" });
 
 const optionalMoneyString = z
   .string()
-  .transform((s) => s.trim())
-  .transform((s) => (s === "" ? null : Number(s.replace(/[^0-9-]/g, ""))));
+  .transform((s) => parseOptionalMoneyString(s))
+  .refine((n): n is number | null => n !== undefined, {
+    message: "Número inválido",
+  });
 
 const schema = z.object({
   fecha: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Fecha inválida"),
