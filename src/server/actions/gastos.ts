@@ -23,6 +23,17 @@ const PAGADO_CON: readonly PagadoCon[] = ["CAJA", "EFECTIVO", "TRANSFERENCIA"];
  */
 const MAX_FILAS = 200;
 
+/** Alineado con el schema de undo (`proveedorNombre` / `nota`). */
+const MAX_PROVEEDOR = 200;
+const MAX_NOTA_GASTO = 2000;
+
+const filaGastoSchema = z.object({
+  proveedor: z.string().min(1).max(MAX_PROVEEDOR),
+  valor: z.number().int().positive().max(2_147_483_647),
+  pagadoCon: z.enum(["CAJA", "EFECTIVO", "TRANSFERENCIA"]),
+  nota: z.string().max(MAX_NOTA_GASTO).nullable(),
+});
+
 /** Una fila del formulario: un gasto con su proveedor, valor, pago y nota. */
 type FilaGasto = {
   proveedor: string;
@@ -120,7 +131,33 @@ function parsearFilasGasto(formData: FormData): ParseoFilas {
       };
     }
 
-    filas.push({ proveedor, valor, pagadoCon: pago, nota });
+    const filaParsed = filaGastoSchema.safeParse({
+      proveedor,
+      valor,
+      pagadoCon: pago,
+      nota,
+    });
+    if (!filaParsed.success) {
+      const issue = filaParsed.error.issues[0];
+      if (issue?.path[0] === "proveedor") {
+        return {
+          ok: false,
+          error: `${etiqueta} el nombre del proveedor es demasiado largo.`,
+        };
+      }
+      if (issue?.path[0] === "nota") {
+        return {
+          ok: false,
+          error: `${etiqueta} la nota es demasiado larga.`,
+        };
+      }
+      return {
+        ok: false,
+        error: `${etiqueta} datos inválidos.`,
+      };
+    }
+
+    filas.push(filaParsed.data);
   }
 
   return { ok: true, fecha, filas };

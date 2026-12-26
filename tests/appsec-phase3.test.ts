@@ -17,6 +17,10 @@ const proveedorFindMany = vi.hoisted(() => vi.fn());
 const randomIntMock = vi.hoisted(() => vi.fn());
 const lectorLeer = vi.hoisted(() => vi.fn());
 const consoleErrorMock = vi.hoisted(() => vi.fn());
+const hashMock = vi.hoisted(() => vi.fn());
+const transactionMock = vi.hoisted(() => vi.fn());
+const tiendaCreate = vi.hoisted(() => vi.fn());
+const userCreate = vi.hoisted(() => vi.fn());
 
 vi.mock("react", async (importOriginal) => {
   const actual = await importOriginal<typeof import("react")>();
@@ -75,13 +79,20 @@ vi.mock("node:crypto", async (importOriginal) => {
   };
 });
 
+vi.mock("bcryptjs", () => ({
+  hash: (...args: unknown[]) => hashMock(...args),
+  compare: vi.fn(),
+}));
+
 vi.mock("@/lib/db", () => ({
   prisma: {
     user: {
       findUnique: (...args: unknown[]) => userFindUnique(...args),
+      create: (...args: unknown[]) => userCreate(...args),
     },
     tienda: {
       findUnique: (...args: unknown[]) => tiendaFindUnique(...args),
+      create: (...args: unknown[]) => tiendaCreate(...args),
     },
     gasto: {
       create: (...args: unknown[]) => gastoCreate(...args),
@@ -96,16 +107,7 @@ vi.mock("@/lib/db", () => ({
     ingestaBorrador: {
       create: (...args: unknown[]) => borradorCreate(...args),
     },
-    $transaction: async (fn: unknown) => {
-      if (typeof fn === "function") {
-        return (fn as (tx: unknown) => Promise<unknown>)({
-          gasto: { create: gastoCreate },
-          retiro: { create: retiroCreate },
-          proveedor: { upsert: proveedorUpsert },
-        });
-      }
-      return fn;
-    },
+    $transaction: (...args: unknown[]) => transactionMock(...args),
   },
 }));
 
@@ -140,6 +142,23 @@ beforeEach(async () => {
   lectorLeer.mockReset();
   consoleErrorMock.mockReset();
   vi.spyOn(console, "error").mockImplementation(consoleErrorMock);
+  hashMock.mockReset();
+  hashMock.mockResolvedValue("hash-falso");
+  tiendaCreate.mockReset();
+  userCreate.mockReset();
+  transactionMock.mockReset();
+  transactionMock.mockImplementation(async (fn: unknown) => {
+    if (typeof fn === "function") {
+      return (fn as (tx: unknown) => Promise<unknown>)({
+        gasto: { create: gastoCreate },
+        retiro: { create: retiroCreate },
+        proveedor: { upsert: proveedorUpsert },
+        tienda: { create: tiendaCreate },
+        user: { create: userCreate },
+      });
+    }
+    return fn;
+  });
 
   randomIntMock.mockReset();
   randomIntMock.mockImplementation((max: number) => {
@@ -470,27 +489,84 @@ describe("B6 mimeImagenPorMagicBytes", () => {
 });
 
 // ---------------------------------------------------------------------------
-// B7 — registro sin enumeración de email
+// B7 — registro sin enumeración de email / slug / carrera P2002
 // ---------------------------------------------------------------------------
 
 describe("B7 registroAction respuesta genérica", () => {
-  it("no revela que el email ya está registrado", async () => {
+  function fdRegistro(overrides: Record<string, string> = {}) {
+    const fd = new FormData();
+    fd.set("email", overrides.email ?? "nuevo@ejemplo.com");
+    fd.set("password", overrides.password ?? "password123");
+    fd.set("nombre", overrides.nombre ?? "Admin");
+    fd.set("nombreTienda", overrides.nombreTienda ?? "Mi Tienda");
+    fd.set("slug", overrides.slug ?? "slug-libre");
+    return fd;
+  }
+
+  const MENSAJE_GENERICO =
+    "No se pudo completar el registro. Revise los datos e intente de nuevo.";
+
+  it("email ocupado y slug ocupado (email libre) devuelven el mismo mensaje exacto", async () => {
+    const { registroAction } = await import("@/server/actions/registro");
+
+    userFindUnique.mockResolvedValue({ id: "existente" });
+    tiendaFindUnique.mockResolvedValue({ id: "tienda-ocupada" });
+    const rEmailYSlug = await registroAction(
+      { ok: true, ts: 0 },
+      fdRegistro({ email: "admin@ejemplo.com", slug: "slug-ocupado" }),
+    );
+
+    userFindUnique.mockResolvedValue(null);
+    tiendaFindUnique.mockResolvedValue({ id: "tienda-ocupada" });
+    const rSoloSlug = await registroAction(
+      { ok: true, ts: 0 },
+      fdRegistro({ email: "libre@ejemplo.com", slug: "slug-ocupado" }),
+    );
+
+    expect(rEmailYSlug.ok).toBe(false);
+    expect(rSoloSlug.ok).toBe(false);
+    if (rEmailYSlug.ok || rSoloSlug.ok) return;
+    expect(rEmailYSlug.error).toBe(MENSAJE_GENERICO);
+    expect(rSoloSlug.error).toBe(MENSAJE_GENERICO);
+    expect(rEmailYSlug.error).toBe(rSoloSlug.error);
+    expect(rEmailYSlug.error).not.toMatch(/email|identificador|ya existe/i);
+    // bcrypt corre en ambos caminos (anti-timing).
+    expect(hashMock).toHaveBeenCalled();
+    expect(hashMock.mock.calls.length).toBeGreaterThanOrEqual(2);
+  });
+
+  it("email ocupado con slug libre también usa el mensaje genérico tras hashear", async () => {
     userFindUnique.mockResolvedValue({ id: "existente" });
     tiendaFindUnique.mockResolvedValue(null);
 
     const { registroAction } = await import("@/server/actions/registro");
-    const fd = new FormData();
-    fd.set("email", "admin@ejemplo.com");
-    fd.set("password", "password123");
-    fd.set("nombre", "Admin");
-    fd.set("nombreTienda", "Mi Tienda");
-    fd.set("slug", "mi-tienda-nueva");
-
-    const r = await registroAction({ ok: true, ts: 0 }, fd);
+    const r = await registroAction({ ok: true, ts: 0 }, fdRegistro());
     expect(r.ok).toBe(false);
-    expect(String((r as { error?: string }).error)).not.toMatch(/email/i);
-    expect(String((r as { error?: string }).error)).not.toMatch(/ya existe/i);
-    expect(String((r as { error?: string }).error)).toMatch(/registro/i);
+    if (r.ok) return;
+    expect(r.error).toBe(MENSAJE_GENERICO);
+    expect(hashMock).toHaveBeenCalledWith("password123", 10);
+    expect(transactionMock).not.toHaveBeenCalled();
+  });
+
+  it("P2002 dentro de $transaction devuelve el mismo mensaje genérico", async () => {
+    userFindUnique.mockResolvedValue(null);
+    tiendaFindUnique.mockResolvedValue(null);
+
+    const { Prisma } = await import("@prisma/client");
+    transactionMock.mockRejectedValue(
+      new Prisma.PrismaClientKnownRequestError("Unique constraint failed", {
+        code: "P2002",
+        clientVersion: "6.19.3",
+        meta: { target: ["email"] },
+      }),
+    );
+
+    const { registroAction } = await import("@/server/actions/registro");
+    const r = await registroAction({ ok: true, ts: 0 }, fdRegistro());
+    expect(r.ok).toBe(false);
+    if (r.ok) return;
+    expect(r.error).toBe(MENSAJE_GENERICO);
+    expect(hashMock).toHaveBeenCalled();
   });
 });
 

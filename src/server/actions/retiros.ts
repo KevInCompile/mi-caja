@@ -11,6 +11,24 @@ import type { TipoRetiro, SaleDe } from "@prisma/client";
 
 export type RetiroState = ActionState;
 
+/** Alineado con el schema de undo (`concepto` / `nota`). */
+const crearRetiroSchema = z.object({
+  fecha: z.string().max(10).regex(/^\d{4}-\d{2}-\d{2}$/, "Fecha inválida."),
+  tipo: z.enum([
+    "ARRIENDO",
+    "NOMINA",
+    "SERVICIOS",
+    "IMPUESTOS",
+    "PRESTAMO",
+    "RETIRO_PERSONAL",
+    "OTRO",
+  ]),
+  concepto: z.string().min(1).max(500),
+  valor: z.number().int().positive().max(2_147_483_647),
+  saleDe: z.enum(["EFECTIVO", "TRANSFERENCIA", "CAJA"]),
+  nota: z.string().max(2000).nullable().optional(),
+});
+
 export async function crearRetiroAction(
   _prev: RetiroState,
   formData: FormData,
@@ -25,6 +43,8 @@ export async function crearRetiroAction(
   const concepto = formData.get("concepto")?.toString().trim() ?? "";
   const valorStr = formData.get("valor")?.toString() ?? "";
   const saleDe = formData.get("saleDe")?.toString() ?? "";
+  const notaRaw = formData.get("nota")?.toString().trim() ?? "";
+  const nota = notaRaw ? notaRaw : null;
 
   if (!fechaStr || !tipo || !concepto || !valorStr || !saleDe) {
     return errState("Todos los campos son obligatorios.");
@@ -33,24 +53,39 @@ export async function crearRetiroAction(
   if (!Number.isFinite(valor) || valor <= 0) {
     return errState("El valor debe ser un número positivo.");
   }
-  if (!["EFECTIVO", "TRANSFERENCIA", "CAJA"].includes(saleDe)) {
-    return errState("Sale de debe ser EFECTIVO, TRANSFERENCIA o CAJA.");
-  }
-  if (
-    !["ARRIENDO", "NOMINA", "SERVICIOS", "IMPUESTOS", "PRESTAMO", "RETIRO_PERSONAL", "OTRO"].includes(
-      tipo,
-    )
-  ) {
-    return errState("Tipo de retiro inválido.");
+
+  const parsed = crearRetiroSchema.safeParse({
+    fecha: fechaStr,
+    tipo,
+    concepto,
+    valor,
+    saleDe,
+    nota,
+  });
+  if (!parsed.success) {
+    const path = parsed.error.issues[0]?.path[0];
+    if (path === "concepto") {
+      return errState("El concepto es demasiado largo.");
+    }
+    if (path === "nota") {
+      return errState("La nota es demasiado larga.");
+    }
+    if (path === "tipo") return errState("Tipo de retiro inválido.");
+    if (path === "saleDe") {
+      return errState("Sale de debe ser EFECTIVO, TRANSFERENCIA o CAJA.");
+    }
+    if (path === "fecha") return errState("Fecha inválida.");
+    return errState("Datos inválidos.");
   }
 
   await prisma.retiro.create({
     data: {
-      fecha: fromISODate(fechaStr),
-      tipo: tipo as TipoRetiro,
-      concepto,
-      valor,
-      saleDe: saleDe as SaleDe,
+      fecha: fromISODate(parsed.data.fecha),
+      tipo: parsed.data.tipo as TipoRetiro,
+      concepto: parsed.data.concepto,
+      valor: parsed.data.valor,
+      saleDe: parsed.data.saleDe as SaleDe,
+      nota: parsed.data.nota ?? null,
       userId: user.id,
       tiendaId,
     },
