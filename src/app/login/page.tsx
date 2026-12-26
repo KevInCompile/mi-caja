@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import Link from "next/link";
-import { auth } from "@/auth";
+import { cargarUsuarioVigente } from "@/lib/auth-guard";
 import {
   AvisoHoja,
   Folio,
@@ -27,15 +27,17 @@ type Props = {
 
 export default async function LoginPage({ searchParams }: Props) {
   const { from, expired, inactive, registrado } = await searchParams;
-  const session = await auth();
-  if (session?.user) {
+  // Solo redirigir si el usuario sigue válido en la DB. Un JWT de usuario
+  // desactivado/borrado no debe botar a `/` (eso arma el bucle con el layout).
+  const carga = await cargarUsuarioVigente();
+  if (carga.estado === "ok") {
     redirect(from || "/");
   }
 
   const notice =
-    expired === "1"
+    expired === "1" || carga.estado === "expirada"
       ? "Su sesión quedó desactualizada (la base de datos fue reiniciada). Vuelva a iniciar sesión."
-      : inactive === "1"
+      : inactive === "1" || carga.estado === "inactiva"
         ? "Su usuario fue desactivado. Contacte al administrador."
         : null;
 

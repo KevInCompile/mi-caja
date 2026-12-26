@@ -11,6 +11,11 @@ import { esArchivoDeIndice } from "@/lib/archivos-publicos";
  * wrapper `auth()` de NextAuth v5 no aplica correctamente el session
  * callback en middleware — los custom fields (id, role) no aparecen
  * en `req.auth.user`. El JWT sí los tiene.
+ *
+ * Este filtro es solo la primera línea (edge, sin DB). La autorización
+ * real de páginas ADMIN vive en `requireAdminPage()` /
+ * `requireSesionVigente()`: ahí se lee `activo` y `rol` de la DB, así
+ * un JWT stale de admin demovido o desactivado no alcanza.
  */
 const ADMIN_ONLY_PREFIXES = [
   "/retiros",

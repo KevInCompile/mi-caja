@@ -1,8 +1,9 @@
 import { prisma } from "@/lib/db";
-import { requireTiendaId } from "@/lib/auth-guard";
+import { requireAdminPage, requireTiendaId } from "@/lib/auth-guard";
 import { ProveedoresView } from "./proveedores-view";
 
 export default async function ProveedoresPage() {
+  await requireAdminPage();
   const tiendaId = await requireTiendaId();
   const proveedores = await prisma.proveedor.findMany({
     where: { tiendaId },

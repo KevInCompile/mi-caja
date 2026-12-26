@@ -1,4 +1,8 @@
-import { requireTienda, requireValidUser } from "@/lib/auth-guard";
+import {
+  requireAdminPage,
+  requireTienda,
+  requireValidUser,
+} from "@/lib/auth-guard";
 import { prisma } from "@/lib/db";
 import { codigoVigente } from "@/lib/telegram";
 import { TelegramCard, type VinculoView } from "./telegram-card";
@@ -18,6 +22,7 @@ const PESTANA =
   "h-auto! flex-none rounded-none border-0 bg-transparent! px-4 py-3 text-sm shadow-none! after:inset-x-0! after:-bottom-px! after:z-10 after:h-0.5! after:opacity-0 data-active:bg-transparent! data-active:shadow-none! data-active:after:opacity-100 dark:data-active:border-transparent dark:data-active:bg-transparent!";
 
 export default async function ConfiguracionPage() {
+  await requireAdminPage();
   const [tienda, user] = await Promise.all([requireTienda(), requireValidUser()]);
   const { diaCorte } = tienda;
 

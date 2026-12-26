@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/db";
 import { RetirosView } from "./retiros-view";
-import { requireTienda } from "@/lib/auth-guard";
+import { requireAdminPage, requireTienda } from "@/lib/auth-guard";
 import {
   fechaPorDefectoPara,
   parseFiltrosComunes,
@@ -31,6 +31,7 @@ type Props = {
 };
 
 export default async function RetirosPage({ searchParams }: Props) {
+  await requireAdminPage();
   const params = await searchParams;
   const { id: tiendaId, diaCorte } = await requireTienda();
   const filtros = await parseFiltrosComunes(

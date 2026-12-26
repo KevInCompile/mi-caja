@@ -28,7 +28,12 @@ const credentialsSchema = z.object({
 
 export const { auth, handlers, signIn, signOut } = NextAuth({
   ...authConfig,
-  session: { strategy: "jwt" },
+  // 12 h: acota el JWT stale. La revalidación viva está en
+  // `requireSesionVigente()` (activo + rol + tienda desde la DB en cada
+  // lectura/página/export). No se agregó `sessionVersion` al schema para
+  // no forzar migración en producción; con la revalidación DB el JWT
+  // deja de ser la fuente de verdad del rol y del estado activo.
+  session: { strategy: "jwt", maxAge: 12 * 60 * 60 },
   providers: [
     Credentials({
       credentials: {
