@@ -17,18 +17,20 @@ export type CierreState = ActionState;
 
 const moneyString = z
   .string()
+  .max(40)
   .transform((s) => parseMoneyString(s))
   .refine((n): n is number => n !== null, { message: "Número inválido" });
 
 const optionalMoneyString = z
   .string()
+  .max(40)
   .transform((s) => parseOptionalMoneyString(s))
   .refine((n): n is number | null => n !== undefined, {
     message: "Número inválido",
   });
 
 const schema = z.object({
-  fecha: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Fecha inválida"),
+  fecha: z.string().max(10).regex(/^\d{4}-\d{2}-\d{2}$/, "Fecha inválida"),
   cajaApertura: moneyString,
   cajaCierre: moneyString,
   efectivoGuardado: moneyString,
@@ -128,7 +130,7 @@ export async function guardarCierreAction(
 }
 
 const fechaSchema = z.object({
-  fecha: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  fecha: z.string().max(10).regex(/^\d{4}-\d{2}-\d{2}$/),
 });
 
 export type CrearCierreState = ActionState;

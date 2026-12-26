@@ -11,9 +11,9 @@ import { okState, errState, type ActionState } from "./_state";
 export type UsuarioState = ActionState;
 
 const schema = z.object({
-  email: z.string().email(),
-  nombre: z.string().min(1),
-  password: z.string().min(8),
+  email: z.string().email().max(254),
+  nombre: z.string().min(1).max(100),
+  password: z.string().min(8).max(100),
   role: z.enum(["ADMIN", "CAJERO"]),
 });
 

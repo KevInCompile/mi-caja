@@ -13,6 +13,7 @@ import {
   fotoDeUpdate,
   comandoEnChatVinculado,
   parseComandoTelegram,
+  secretoWebhookCoincide,
   textoDeUpdate,
 } from "@/lib/telegram";
 import {
@@ -385,7 +386,8 @@ export async function POST(request: Request): Promise<Response> {
   if (!secreto) {
     return NextResponse.json({ ok: false }, { status: 503 });
   }
-  if (request.headers.get("x-telegram-bot-api-secret-token") !== secreto) {
+  const token = request.headers.get("x-telegram-bot-api-secret-token");
+  if (!secretoWebhookCoincide(token, secreto)) {
     return NextResponse.json({ ok: false }, { status: 401 });
   }
 

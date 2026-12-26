@@ -67,6 +67,7 @@ export type ResultadoValidacion =
 /** Dinero: acepta "180.000" o "180000" y descarta lo que no es dígito. */
 const dinero = z
   .string()
+  .max(40)
   .transform((s) => s.replace(/[^0-9-]/g, ""))
   .refine((s) => s === "" || /^-?\d+$/.test(s), { message: "Número inválido." })
   .transform((s) => (s === "" ? 0 : Number(s)));
@@ -74,18 +75,20 @@ const dinero = z
 const deudaSchema = z.object({
   fecha: z
     .string()
+    .max(10)
     .regex(/^\d{4}-\d{2}-\d{2}$/, "Fecha inválida.")
     .refine((s) => esFechaReal(s), "Fecha inválida."),
   acreedor: z
     .string()
     .trim()
-    .min(1, "Escribí a quién se le debe.")
+    .min(1, "Escriba a quién se le debe.")
     .max(120, "Nombre demasiado largo."),
   valor: dinero.refine((v) => v > 0, "El valor debe ser mayor a cero."),
   nota: z.string().trim().max(500, "Nota demasiado larga.").optional(),
   fechaVencimiento: z
     .string()
     .trim()
+    .max(10)
     .refine((s) => s === "" || /^\d{4}-\d{2}-\d{2}$/.test(s), "Fecha inválida.")
     .refine((s) => s === "" || esFechaReal(s), "Fecha inválida.")
     .optional(),

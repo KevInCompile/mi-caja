@@ -8,8 +8,8 @@ import { checkRateLimit, LIMITES } from "@/lib/rate-limit";
 type AppRole = "ADMIN" | "CAJERO";
 
 const credentialsSchema = z.object({
-  email: z.string().email(),
-  password: z.string().min(1),
+  email: z.string().email().max(254),
+  password: z.string().min(1).max(200),
 });
 
 /**

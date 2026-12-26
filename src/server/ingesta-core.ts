@@ -2,6 +2,7 @@ import { prisma } from "@/lib/db";
 import { toISODate } from "@/lib/dates";
 import {
   aplicarRespuestas,
+  mimeImagenPorMagicBytes,
   normalizaLectura,
   preguntasSinLinea,
   pistaCajaApertura,
@@ -35,6 +36,24 @@ export async function crearBorradorDesdeImagen(args: {
   const hoy = args.hoy ?? new Date();
   const lector = lectorActivo();
 
+  // MIME real por magic bytes: no se confía en el declarado por el cliente.
+  const mimeReal = mimeImagenPorMagicBytes(args.imagen);
+  if (!mimeReal) {
+    return prisma.ingestaBorrador.create({
+      data: {
+        origen: args.origen,
+        estado: "ERROR",
+        resumen: "No se pudo leer la foto.",
+        error: "La foto tiene que ser JPG, PNG o WebP.",
+        modelo: lector.nombre,
+        chatId: args.chatId ?? null,
+        tiendaId: args.tiendaId,
+        userId: args.userId,
+      },
+      include: { lineas: true },
+    });
+  }
+
   const proveedores = await prisma.proveedor.findMany({
     where: { tiendaId: args.tiendaId, activo: true },
     select: { nombre: true },
@@ -46,20 +65,22 @@ export async function crearBorradorDesdeImagen(args: {
   try {
     cruda = await lector.leer({
       imagen: args.imagen,
-      mimeType: args.mimeType,
+      mimeType: mimeReal,
       contexto: {
         hoy: toISODate(hoy),
         proveedoresConocidos: proveedores.map((p) => p.nombre),
       },
     });
   } catch (e) {
-    const mensaje = e instanceof Error ? e.message : "Error desconocido.";
+    // Detalle solo en logs del servidor: al usuario / Telegram va un mensaje
+    // genérico (sin stack, sin respuesta del proveedor, sin paths).
+    console.error("[ingesta] no se pudo leer la foto:", e);
     return prisma.ingestaBorrador.create({
       data: {
         origen: args.origen,
         estado: "ERROR",
         resumen: "No se pudo leer la foto.",
-        error: mensaje,
+        error: "No se pudo leer la foto. Intente de nuevo más tarde.",
         modelo: lector.nombre,
         chatId: args.chatId ?? null,
         tiendaId: args.tiendaId,

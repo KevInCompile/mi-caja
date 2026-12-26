@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import type { PagadoCon } from "@prisma/client";
+import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { fromISODate } from "@/lib/dates";
 import { requireValidUser, requireAdmin, requireTiendaId } from "@/lib/auth-guard";
@@ -21,6 +22,17 @@ const PAGADO_CON: readonly PagadoCon[] = ["CAJA", "EFECTIVO", "TRANSFERENCIA"];
  * inserts dentro de una sola transacción.
  */
 const MAX_FILAS = 200;
+
+/** Alineado con el schema de undo (`proveedorNombre` / `nota`). */
+const MAX_PROVEEDOR = 200;
+const MAX_NOTA_GASTO = 2000;
+
+const filaGastoSchema = z.object({
+  proveedor: z.string().min(1).max(MAX_PROVEEDOR),
+  valor: z.number().int().positive().max(2_147_483_647),
+  pagadoCon: z.enum(["CAJA", "EFECTIVO", "TRANSFERENCIA"]),
+  nota: z.string().max(MAX_NOTA_GASTO).nullable(),
+});
 
 /** Una fila del formulario: un gasto con su proveedor, valor, pago y nota. */
 type FilaGasto = {
@@ -119,7 +131,33 @@ function parsearFilasGasto(formData: FormData): ParseoFilas {
       };
     }
 
-    filas.push({ proveedor, valor, pagadoCon: pago, nota });
+    const filaParsed = filaGastoSchema.safeParse({
+      proveedor,
+      valor,
+      pagadoCon: pago,
+      nota,
+    });
+    if (!filaParsed.success) {
+      const issue = filaParsed.error.issues[0];
+      if (issue?.path[0] === "proveedor") {
+        return {
+          ok: false,
+          error: `${etiqueta} el nombre del proveedor es demasiado largo.`,
+        };
+      }
+      if (issue?.path[0] === "nota") {
+        return {
+          ok: false,
+          error: `${etiqueta} la nota es demasiado larga.`,
+        };
+      }
+      return {
+        ok: false,
+        error: `${etiqueta} datos inválidos.`,
+      };
+    }
+
+    filas.push(filaParsed.data);
   }
 
   return { ok: true, fecha, filas };
@@ -178,17 +216,21 @@ export async function crearGastoAction(
   return okState();
 }
 
-type GastoSnapshot = {
-  id: string;
-  fecha: string;
-  proveedorId: string;
-  valor: number;
-  pagadoCon: "CAJA" | "EFECTIVO" | "TRANSFERENCIA";
-  nota: string | null;
-  userId: string;
-  tiendaId: string;
-  proveedorNombre: string;
-};
+const gastoSnapshotSchema = z
+  .object({
+    id: z.string().min(1).max(100),
+    fecha: z.string().datetime(),
+    proveedorId: z.string().min(1).max(100),
+    valor: z.number().int().positive().max(2_147_483_647),
+    pagadoCon: z.enum(["CAJA", "EFECTIVO", "TRANSFERENCIA"]),
+    nota: z.string().max(2000).nullable(),
+    userId: z.string().min(1).max(100),
+    tiendaId: z.string().min(1).max(100),
+    proveedorNombre: z.string().min(1).max(200),
+  })
+  .strict();
+
+type GastoSnapshot = z.infer<typeof gastoSnapshotSchema>;
 
 export async function eliminarGastoAction(
   formData: FormData,
@@ -231,32 +273,38 @@ export async function eliminarGastoAction(
 }
 
 export async function restaurarGastoAction(
-  snapshot: GastoSnapshot,
+  snapshot: unknown,
 ): Promise<GastoState> {
   const user = await requireAdmin();
   const tiendaId = await requireTiendaId();
 
+  const parsed = gastoSnapshotSchema.safeParse(snapshot);
+  if (!parsed.success) {
+    return errState("No se pudo deshacer: los datos del gasto no son válidos.");
+  }
+  const snap = parsed.data;
+
   // El snapshot viene del cliente (via el boton "Deshacer"), asi que su
   // tiendaId no es confiable: se valida contra la sesion y se escribe
   // siempre con el de la sesion.
-  if (!snapshotEsDeEstaTienda(snapshot.tiendaId, tiendaId)) {
+  if (!snapshotEsDeEstaTienda(snap.tiendaId, tiendaId)) {
     return errState("No tiene permisos para restaurar este gasto.");
   }
 
   const proveedor = await prisma.proveedor.upsert({
-    where: { nombre_tiendaId: { nombre: snapshot.proveedorNombre, tiendaId } },
+    where: { nombre_tiendaId: { nombre: snap.proveedorNombre, tiendaId } },
     update: {},
-    create: { nombre: snapshot.proveedorNombre, tiendaId },
+    create: { nombre: snap.proveedorNombre, tiendaId },
   });
 
   await prisma.gasto.create({
     data: {
-      id: snapshot.id,
-      fecha: new Date(snapshot.fecha),
+      id: snap.id,
+      fecha: new Date(snap.fecha),
       proveedorId: proveedor.id,
-      valor: snapshot.valor,
-      pagadoCon: snapshot.pagadoCon,
-      nota: snapshot.nota,
+      valor: snap.valor,
+      pagadoCon: snap.pagadoCon,
+      nota: snap.nota,
       userId: user.id,
       tiendaId,
     },

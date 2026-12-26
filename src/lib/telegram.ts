@@ -1,17 +1,56 @@
-const ABC_SIN_0O_1I = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-export const LARGO_CODIGO = 6;
-export const MINUTOS_VIGENCIA_CODIGO = 15;
+import { createHash, randomInt, timingSafeEqual } from "node:crypto";
+import {
+  LARGO_CODIGO,
+  MINUTOS_VIGENCIA_CODIGO,
+} from "@/lib/telegram-constantes";
 
-export function generaCodigo(rand: () => number = Math.random): string {
+export { LARGO_CODIGO, MINUTOS_VIGENCIA_CODIGO };
+
+const ABC_SIN_0O_1I = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+
+/**
+ * Código de vinculación Telegram (6 chars, sin 0/O/1/I).
+ *
+ * Por defecto usa `crypto.randomInt` (CSPRNG). El inyector opcional solo
+ * existe para tests deterministas; no se usa en producción.
+ */
+export function generaCodigo(
+  rand: (() => number) | undefined = undefined,
+): string {
   let codigo = "";
   for (let i = 0; i < LARGO_CODIGO; i++) {
-    const idx = Math.min(
-      ABC_SIN_0O_1I.length - 1,
-      Math.floor(rand() * ABC_SIN_0O_1I.length),
-    );
+    const idx =
+      rand == null
+        ? randomInt(ABC_SIN_0O_1I.length)
+        : Math.min(
+            ABC_SIN_0O_1I.length - 1,
+            Math.floor(rand() * ABC_SIN_0O_1I.length),
+          );
     codigo += ABC_SIN_0O_1I[idx];
   }
   return codigo;
+}
+
+/**
+ * Compara el header `x-telegram-bot-api-secret-token` con el secreto
+ * configurado en tiempo constante (SHA-256 + `timingSafeEqual`).
+ *
+ * Hashear ambos a longitud fija evita que un length mismatch tire
+ * `timingSafeEqual` o filtre el largo del secreto por un early-return.
+ */
+export function secretoWebhookCoincide(
+  recibido: string | null | undefined,
+  esperado: string,
+): boolean {
+  if (recibido == null) {
+    // Misma cantidad de trabajo aproximada que el camino de éxito.
+    const dummy = createHash("sha256").update(esperado).digest();
+    timingSafeEqual(dummy, dummy);
+    return false;
+  }
+  const a = createHash("sha256").update(recibido, "utf8").digest();
+  const b = createHash("sha256").update(esperado, "utf8").digest();
+  return timingSafeEqual(a, b);
 }
 
 export function normalizaCodigo(texto: unknown): string | null {

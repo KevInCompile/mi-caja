@@ -3,7 +3,14 @@
 import { revalidatePath } from "next/cache";
 import { requireValidUser, requireTiendaId } from "@/lib/auth-guard";
 import { fromISODate } from "@/lib/dates";
-import { parsearValorCOP, normalizaPagadoCon, normalizaSaleDe, normalizaTipoRetiro } from "@/lib/ingesta";
+import { z } from "zod";
+import {
+  mimeImagenPorMagicBytes,
+  parsearValorCOP,
+  normalizaPagadoCon,
+  normalizaSaleDe,
+  normalizaTipoRetiro,
+} from "@/lib/ingesta";
 import {
   confirmarBorrador,
   crearBorradorDesdeImagen,
@@ -15,8 +22,16 @@ import { okState, errState, type ActionState } from "./_state";
 
 export type IngestaState = ActionState;
 
-const MIMES_PERMITIDOS = ["image/jpeg", "image/png", "image/webp"];
 const MAX_BYTES = 8 * 1024 * 1024;
+
+/**
+ * Topes de texto alineados con undo (concepto 500 / proveedor 200 → usamos
+ * 500 para descripción, que cubre gasto y retiro; nota 2000).
+ */
+const textoLineaSchema = z.object({
+  descripcion: z.string().max(500).optional(),
+  nota: z.string().max(2000).nullable().optional(),
+});
 
 function revalidarIngesta() {
   revalidatePath("/ingesta");
@@ -31,7 +46,12 @@ function cambiosDeLinea(formData: FormData, lineaId: string): CambiosLinea {
     cambios.fecha = fechaStr ? fromISODate(fechaStr) : null;
   }
   if (formData.has(campo("descripcion"))) {
-    cambios.descripcion = formData.get(campo("descripcion"))?.toString().trim() ?? "";
+    cambios.descripcion =
+      formData.get(campo("descripcion"))?.toString().trim() ?? "";
+  }
+  if (formData.has(campo("nota"))) {
+    const notaRaw = formData.get(campo("nota"))?.toString().trim() ?? "";
+    cambios.nota = notaRaw ? notaRaw : null;
   }
   if (formData.has(campo("valor"))) {
     cambios.valor = parsearValorCOP(formData.get(campo("valor"))?.toString() ?? "");
@@ -75,6 +95,18 @@ function revalidarRegistros() {
   revalidatePath("/");
 }
 
+function textosLineaValidos(cambios: CambiosLinea): string | null {
+  const check = textoLineaSchema.safeParse({
+    descripcion: cambios.descripcion,
+    nota: cambios.nota,
+  });
+  if (check.success) return null;
+  const path = check.error.issues[0]?.path[0];
+  if (path === "descripcion") return "La descripción es demasiado larga.";
+  if (path === "nota") return "La nota es demasiado larga.";
+  return "Datos inválidos.";
+}
+
 export async function subirFotoAction(
   _prev: IngestaState,
   formData: FormData,
@@ -88,18 +120,19 @@ export async function subirFotoAction(
   if (!(archivo instanceof File) || archivo.size === 0) {
     return errState("Suba una foto.", "foto");
   }
-  if (!MIMES_PERMITIDOS.includes(archivo.type)) {
-    return errState("La foto tiene que ser JPG, PNG o WebP.", "foto");
-  }
   if (archivo.size > MAX_BYTES) {
     return errState("La foto pesa más de 8 MB. Pruebe con una más liviana.", "foto");
   }
 
   const imagen = Buffer.from(await archivo.arrayBuffer());
+  const mimeReal = mimeImagenPorMagicBytes(imagen);
+  if (!mimeReal) {
+    return errState("La foto tiene que ser JPG, PNG o WebP.", "foto");
+  }
 
   const borrador = await crearBorradorDesdeImagen({
     imagen,
-    mimeType: archivo.type,
+    mimeType: mimeReal,
     origen: "APP",
     tiendaId,
     userId: user.id,
@@ -127,10 +160,13 @@ export async function confirmarBorradorAction(
 
   const lineaIds = formData.getAll("lineaId").map((id) => id.toString()).filter(Boolean);
   for (const lineaId of lineaIds) {
+    const cambios = cambiosDeLinea(formData, lineaId);
+    const textoError = textosLineaValidos(cambios);
+    if (textoError) return errState(textoError);
     const ok = await editarLinea({
       lineaId,
       tiendaId,
-      cambios: cambiosDeLinea(formData, lineaId),
+      cambios,
     });
     if (!ok) return errState("No se pudo cargar: el borrador ya fue cargado.");
   }
@@ -170,6 +206,8 @@ export async function editarLineaAction(
   if (!lineaId) return errState("Falta la línea.");
 
   const cambios = cambiosDeLinea(formData, lineaId);
+  const textoError = textosLineaValidos(cambios);
+  if (textoError) return errState(textoError);
 
   const ok = await editarLinea({ lineaId, tiendaId, cambios });
   if (!ok) return errState("No se pudo editar: el borrador ya fue cargado.");

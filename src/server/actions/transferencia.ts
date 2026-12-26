@@ -1,12 +1,18 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { fromISODate } from "@/lib/dates";
 import { requireValidUser, requireTiendaId } from "@/lib/auth-guard";
 import { okState, errState, type ActionState } from "./_state";
 
 export type TransferenciaState = ActionState;
+
+const guardarTransferenciaSchema = z.object({
+  fecha: z.string().max(10).regex(/^\d{4}-\d{2}-\d{2}$/, "Fecha inválida."),
+  totalStr: z.string().max(40),
+});
 
 export async function guardarTransferenciaAction(
   _prev: TransferenciaState,
@@ -20,11 +26,19 @@ export async function guardarTransferenciaAction(
   const fechaStr = formData.get("fecha")?.toString() ?? "";
   const totalStr = formData.get("total")?.toString() ?? "0";
 
-  if (!fechaStr) return errState("Fecha requerida.");
-  const total = Number(totalStr.replace(/[^0-9]/g, "")) || 0;
+  const parsed = guardarTransferenciaSchema.safeParse({
+    fecha: fechaStr,
+    totalStr,
+  });
+  if (!parsed.success) {
+    return errState(
+      fechaStr ? "Fecha inválida." : "Fecha requerida.",
+    );
+  }
+  const total = Number(parsed.data.totalStr.replace(/[^0-9]/g, "")) || 0;
   if (total < 0) return errState("Total no puede ser negativo.");
 
-  const fecha = fromISODate(fechaStr);
+  const fecha = fromISODate(parsed.data.fecha);
 
   // El upsert empareja por (fecha, tiendaId), NO solo por fecha: el unique
   // es compuesto. Con un unique global, el `update` de una tienda se

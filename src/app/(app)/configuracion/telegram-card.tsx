@@ -4,7 +4,7 @@ import { useActionState, useEffect, useRef } from "react";
 import { toast } from "sonner";
 import { Check, Copy, ExternalLink, Loader2, Send, Trash2 } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { MINUTOS_VIGENCIA_CODIGO } from "@/lib/telegram";
+import { MINUTOS_VIGENCIA_CODIGO } from "@/lib/telegram-constantes";
 import {
   generarCodigoTelegramAction,
   desvincularTelegramAction,

@@ -1,6 +1,7 @@
 "use server";
 
 import { hash } from "bcryptjs";
+import { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
@@ -9,6 +10,10 @@ import { checkRateLimit, LIMITES } from "@/lib/rate-limit";
 import { errState, type ActionState } from "./_state";
 
 export type RegistroState = ActionState;
+
+/** Mensaje único: no revelar si falló el email, el slug o una carrera P2002. */
+const ERROR_REGISTRO_GENERICO =
+  "No se pudo completar el registro. Revise los datos e intente de nuevo.";
 
 const schema = z.object({
   email: z.string().email("Email inválido").max(100),
@@ -61,36 +66,45 @@ export async function registroAction(
     return errState(parsed.error.issues[0]?.message ?? "Datos inválidos.");
   }
 
-  // Verificar unicidad antes de crear
+  // bcrypt siempre, antes de mirar unicidad: mismo costo de tiempo si el
+  // email ya existe o si el slug está ocupado (evita enumeración por timing).
+  const passwordHash = await hash(parsed.data.password, 10);
+
   const [existingEmail, existingSlug] = await Promise.all([
     prisma.user.findUnique({ where: { email: parsed.data.email } }),
     prisma.tienda.findUnique({ where: { slug: parsed.data.slug } }),
   ]);
-  if (existingEmail) return errState("Ya existe un usuario con ese email.");
-  if (existingSlug)
-    return errState("Ya existe una tienda con ese identificador. Elija otro.");
+  if (existingEmail || existingSlug) {
+    return errState(ERROR_REGISTRO_GENERICO);
+  }
 
-  const passwordHash = await hash(parsed.data.password, 10);
-
-  // Crear tienda + user ADMIN en transacción
-  await prisma.$transaction(async (tx) => {
-    const tienda = await tx.tienda.create({
-      data: {
-        nombre: parsed.data.nombreTienda,
-        slug: parsed.data.slug,
-      },
+  try {
+    await prisma.$transaction(async (tx) => {
+      const tienda = await tx.tienda.create({
+        data: {
+          nombre: parsed.data.nombreTienda,
+          slug: parsed.data.slug,
+        },
+      });
+      await tx.user.create({
+        data: {
+          email: parsed.data.email,
+          passwordHash,
+          nombre: parsed.data.nombre,
+          role: "ADMIN",
+          tiendaId: tienda.id,
+        },
+      });
     });
-    await tx.user.create({
-      data: {
-        email: parsed.data.email,
-        passwordHash,
-        nombre: parsed.data.nombre,
-        role: "ADMIN",
-        tiendaId: tienda.id,
-      },
-    });
-  });
+  } catch (e) {
+    if (
+      e instanceof Prisma.PrismaClientKnownRequestError &&
+      e.code === "P2002"
+    ) {
+      return errState(ERROR_REGISTRO_GENERICO);
+    }
+    throw e;
+  }
 
-  // Redirige al login con flag para mostrar mensaje de éxito
   redirect("/login?registrado=1");
 }
