@@ -27,6 +27,7 @@ import {
   eliminarDeudaAction,
 } from "@/server/actions/deudas";
 import { DeudaForm } from "./deuda-form";
+import { MOBILE_FAB_CLASS } from "@/lib/mobile-fab";
 
 type DeudaView = DeudaResumen;
 
@@ -113,7 +114,7 @@ export function DeudasView({
         Cada deuda se marca como pendiente o pagada. No se registran pagos parciales.
       </p>
 
-      <div className="md:hidden fixed bottom-6 right-6 z-30">
+      <div className={MOBILE_FAB_CLASS}>
         <Button
           type="button"
           onClick={() => setOpen(true)}

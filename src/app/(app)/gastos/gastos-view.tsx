@@ -24,6 +24,7 @@ import { GastoForm } from "./gasto-form";
 import { FiltrosBar } from "@/components/filtros/filtros-bar";
 import { GastosFiltrosExtra } from "./gastos-filtros-extra";
 import { formatCOP } from "@/lib/format";
+import { MOBILE_FAB_CLASS } from "@/lib/mobile-fab";
 import { Paginacion } from "@/components/paginacion";
 import { DescargarCsv } from "@/components/descargar-csv";
 
@@ -227,7 +228,7 @@ export function GastosView({
       {/* ── Mobile: FAB + panel inferior (un solo toque) ── */}
       <Sheet open={openHoja} onOpenChange={setOpenHoja}>
         <SheetTrigger
-          className="md:hidden fixed bottom-6 right-6 z-30 size-14 rounded-full shadow-lg bg-primary text-primary-foreground hover:bg-primary-hover inline-flex items-center justify-center"
+          className={`${MOBILE_FAB_CLASS} size-14 rounded-full shadow-lg bg-primary text-primary-foreground hover:bg-primary-hover inline-flex items-center justify-center`}
           aria-label="Nuevo gasto"
         >
           <Plus className="size-6" />

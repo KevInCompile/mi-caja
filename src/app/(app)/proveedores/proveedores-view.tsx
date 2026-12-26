@@ -20,6 +20,7 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet";
 import { ProveedorForm, ProveedorList } from "./proveedor-form";
+import { MOBILE_FAB_CLASS } from "@/lib/mobile-fab";
 
 type ProveedorView = {
   id: string;
@@ -79,7 +80,7 @@ export function ProveedoresView({ proveedores }: { proveedores: ProveedorView[] 
         </CardContent>
       </Card>
 
-      <div className="md:hidden fixed bottom-6 right-6 z-30">
+      <div className={MOBILE_FAB_CLASS}>
         <Button
           type="button"
           onClick={() => setOpen(true)}
