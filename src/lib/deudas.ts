@@ -14,7 +14,8 @@
  */
 
 import { z } from "zod";
-import { fromISODate, startOfDayUTC } from "./dates";
+import { estadoVencimiento } from "./avisos";
+import { formatShortDate, fromISODate, startOfDayUTC } from "./dates";
 import { pickTextParam } from "./search-params";
 
 /** Filtro de la lista por estado de la deuda. */
@@ -37,7 +38,72 @@ export type DeudaResumen = {
   nota: string | null;
   pagado: boolean;
   fechaPago: Date | null;
+  fechaVencimiento: Date | null;
 };
+
+/** Etiqueta visible del vencimiento en la lista y el detalle. */
+export type EtiquetaVencimiento = {
+  texto: string;
+  tono: "danger" | "pending" | "muted";
+};
+
+/**
+ * Texto y tono del vencimiento según `estadoVencimiento`.
+ *
+ * Solo hay etiqueta si hay fecha. «Por vencer» y «en plazo» se distinguen
+ * también en el texto, no solo en el color.
+ */
+export function etiquetaVencimientoDeuda(
+  fechaVencimiento: Date | null,
+  hoy: Date,
+): EtiquetaVencimiento | null {
+  if (!fechaVencimiento) return null;
+  const estado = estadoVencimiento(fechaVencimiento, hoy);
+  if (estado === "sin-fecha") return null;
+  const fecha = formatShortDate(fechaVencimiento);
+  if (estado === "vencida") {
+    return { texto: `Venció el ${fecha}`, tono: "danger" };
+  }
+  if (estado === "por-vencer") {
+    return { texto: `Vence pronto · ${fecha}`, tono: "pending" };
+  }
+  return { texto: `Vence el ${fecha}`, tono: "muted" };
+}
+
+export function claseTonoVencimiento(
+  tono: EtiquetaVencimiento["tono"],
+): string {
+  if (tono === "danger") return "text-danger font-medium";
+  if (tono === "pending") return "text-pending font-medium";
+  return "text-muted-foreground";
+}
+
+/**
+ * Cómo se muestra el vencimiento en el DetailSheet.
+ *
+ * Una deuda pagada no lleva aviso de vencida/por vencer: solo la fecha,
+ * igual que la lista oculta `VencimientoTexto` cuando `pagado` es true.
+ */
+export function vencimientoParaDetalle(
+  deuda: { pagado: boolean; fechaVencimiento: Date | null },
+  hoy: Date,
+): { texto: string; tono: EtiquetaVencimiento["tono"] | null } | null {
+  if (!deuda.fechaVencimiento) return null;
+  if (deuda.pagado) {
+    return {
+      texto: formatShortDate(deuda.fechaVencimiento),
+      tono: null,
+    };
+  }
+  const etiqueta = etiquetaVencimientoDeuda(deuda.fechaVencimiento, hoy);
+  if (!etiqueta) {
+    return {
+      texto: formatShortDate(deuda.fechaVencimiento),
+      tono: null,
+    };
+  }
+  return { texto: etiqueta.texto, tono: etiqueta.tono };
+}
 
 /** Datos ya validados de una deuda nueva. */
 export type DeudaInput = {
