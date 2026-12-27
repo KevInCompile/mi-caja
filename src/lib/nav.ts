@@ -222,6 +222,7 @@ const RUTAS_CON_PERIODO = [
   "/transferencia",
   "/gastos",
   "/retiros",
+  "/proveedores",
 ] as const;
 
 /**

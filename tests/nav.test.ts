@@ -93,13 +93,15 @@ describe("muestraSelectorPeriodo", () => {
       "/transferencia",
       "/gastos",
       "/retiros",
+      "/proveedores",
     ]) {
       expect(muestraSelectorPeriodo(pathname)).toBe(true);
     }
 
+    expect(muestraSelectorPeriodo("/proveedores")).toBe(true);
+
     for (const pathname of [
       "/pedidos",
-      "/proveedores",
       "/usuarios",
       "/configuracion",
     ]) {
