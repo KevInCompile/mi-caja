@@ -45,7 +45,6 @@ tokens en `globals.css`.
 | `--tinta` | `oklch(23% 0.012 250)` | Texto principal (`--foreground`) |
 | `--lapiz` | `oklch(52% 0.016 250)` | Texto secundario (`--muted-foreground`) |
 | `--renglon` | `oklch(90.6% 0.013 87)` | Borde suave de tarjetas (`--border`) |
-| `--linea-firme` | `oklch(86% 0.016 87)` | Línea de apoyo; no basta sola para borde de campo |
 | `--outgoing` | `oklch(73% 0.095 58)` | Contrapunto cálido en gráficos y leyendas |
 | `--hero-surface` | `oklch(28% 0.045 250)` | Bloque del total (oscuro también en claro) |
 | `--radius` | `0.5rem` | Base de radios (8px) |
@@ -89,9 +88,6 @@ aplica) de borde.
 | `--ink-surface` | `--blue-950` | `--blue-950` |
 | `--ink-accent` | `--blue-300` | `--blue-300` |
 
-En claro, `--border` sigue suave para las tarjetas (`--renglon`). `--input` es
-más firme a propósito: el borde de campo necesita contraste de componente.
-
 En oscuro el botón no puede ser el 950: el fondo ya es ese color. El botón pasa
 al 200, con texto 950. La barra lateral es hoja en claro y 950 en oscuro.
 
@@ -100,6 +96,13 @@ al 200, con texto 950. La barra lateral es hoja en claro y 950 en oscuro.
 WCAG AA: 4.5:1 texto normal, 3:1 texto grande y componentes de UI no textuales
 (bordes de control, iconos). Medido con la luminancia relativa de sRGB a partir
 de estos mismos valores.
+
+`--border` y `--input` cumplen roles distintos. En claro, `--border` queda en
+`--renglon` (suave, decorativo en tarjetas) y `--input` es
+`oklch(62% 0.016 87)` ≈ `#8a867b`: **3.64:1** sobre `--card` (`#ffffff`) y
+**3.40:1** sobre `--background` (`#faf7f0`), ambos ≥ 3:1. En oscuro, los valores
+actuales de borde e input quedan **por debajo de 3:1** (ver filas abajo); este
+PR no toca esos tokens.
 
 | Par | Ratio | Umbral |
 |---|---|---|
@@ -112,18 +115,14 @@ de estos mismos valores.
 | Texto de la barra sobre 950 | ≥ 4.5:1 | 4.5 |
 | Texto del hero sobre hero-surface | ≥ 4.5:1 | 4.5 |
 | Borde de tarjeta (`--renglon`) sobre hoja | suave (decorativo) | — |
-| Borde de campo (`--input` `oklch(62% 0.016 87)`) sobre blanco | ~3.1:1 | 3 |
+| Borde de campo (`--input`) sobre hoja / escritorio | 3.64:1 / 3.40:1 | 3 |
 | Foco 600 sobre escritorio | ≥ 3:1 | 3 |
 | Éxito / peligro / pendiente / marca sobre su fondo suave | ≥ 4.5:1 | 4.5 |
 | Oscuro: texto 50 sobre 950 / tarjeta 900 | ≥ 4.5:1 | 4.5 |
 | Oscuro: secundario y enlace sobre 950 / 900 | ≥ 4.5:1 | 4.5 |
-| Oscuro: borde e input sobre 950 / 900 | ≥ 3:1 | 3 |
+| Oscuro: `--input` (`#455561`) sobre 950 / 900 | 2.58:1 / 2.23:1 (bajo 3:1) | 3 |
+| Oscuro: `--border` (`#2f3a41`) sobre 950 / 900 | 1.70:1 / 1.47:1 (bajo 3:1) | 3 |
 | Oscuro: semánticos sobre su suave | ≥ 4.5:1 | 4.5 |
-
-`--linea-firme` (`oklch(86% 0.016 87)`) rinde ~1.53:1 sobre blanco: alcanza
-para líneas decorativas, no para el borde de un campo. Por eso `--input` en
-claro es `oklch(62% 0.016 87)` (~3.1:1), mientras `--border` permanece en
-`--renglon` para no endurecer las tarjetas.
 
 El estado deshabilitado baja la opacidad a la mitad. WCAG no le exige el mismo
 ratio al control inactivo.
@@ -203,7 +202,7 @@ con negro.
 
 | Estado | Cómo se ve |
 |---|---|
-| Reposo | Botón primario en `--primary`. Campo con borde `--input` (~3.1:1 contra blanco en claro) |
+| Reposo | Botón primario en `--primary`. Campo con borde `--input` (3.64:1 sobre hoja / 3.40:1 sobre escritorio en claro) |
 | Hover | `--primary-hover`. En claro es el 800, para que el botón oscuro deje ver el azul |
 | Foco | Borde `--ring` y anillo del mismo color. Enlaces y `<summary>` llevan un contorno sólido de 2px |
 | Activo | El ítem de la barra usa `--sidebar-accent` con texto `--sidebar-accent-foreground` |
@@ -220,6 +219,9 @@ Dentro de `src/app/(app)/` no se usan clases ad hoc de la paleta Tailwind para
 estado o acento. Están prohibidos, entre otros:
 
 `amber-*`, `rose-*`, `orange-*`, `pink-*`, `yellow-*`, `emerald-*`, `purple-*`
+
+Hoy quedan **15 usos legados** (`amber-*`, `rose-*`, `orange-*`) en
+`src/app/(app)/`; su limpieza está programada para el Bloque 7.
 
 Los estados salen de los tokens semánticos (`--success`, `--danger`,
 `--pending`, `--mark` y sus variantes `-soft` / `-border`). La marca sale de
