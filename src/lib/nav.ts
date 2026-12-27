@@ -34,7 +34,6 @@ export type NavItem = {
   /** Visible solo para ADMIN. El proxy ya bloquea el acceso por URL. */
   adminOnly?: boolean;
   ocultoParaCajero?: boolean;
-  enMas?: boolean;
   badge?: "borradores" | "deudas";
   /** Clase de Tailwind para el color del icono. */
   iconClass?: string;
@@ -48,12 +47,14 @@ export type NavItem = {
 
 export type NavSection = {
   title: string;
+  /** Toda la sección es solo ADMIN; el cajero no la ve. */
+  adminOnly?: boolean;
   items: NavItem[];
 };
 
 export const NAV_SECTIONS: NavSection[] = [
   {
-    title: "Mi Caja",
+    title: "Operación",
     items: [
       {
         href: "/",
@@ -90,14 +91,20 @@ export const NAV_SECTIONS: NavSection[] = [
     ],
   },
   {
-    title: "Administración",
+    title: "Control de caja",
     items: [
       {
-        // En el diseño el historial encabeza Administración, antes de Deudas.
         href: "/historial",
         label: "Historial",
         icon: History,
         keywords: ["historial", "movimientos", "auditoria"],
+      },
+      {
+        href: "/retiros",
+        label: "Retiros",
+        icon: HandCoins,
+        adminOnly: true,
+        keywords: ["retiro", "retiros", "retirar", "retirada", "caja"],
       },
       {
         href: "/deudas",
@@ -107,43 +114,43 @@ export const NAV_SECTIONS: NavSection[] = [
         badge: "deudas",
         keywords: ["deuda", "deudas", "prestar", "prestamo", "prestamos", "debo", "pagar"],
       },
-      {
-        href: "/retiros",
-        label: "Retiros",
-        icon: HandCoins,
-        adminOnly: true,
-        enMas: true,
-        keywords: ["retiro", "retiros", "retirar", "retirada", "caja"],
-      },
-      {
-        href: "/pedidos",
-        label: "Pedidos (nota)",
-        icon: StickyNote,
-        adminOnly: true,
-        enMas: true,
-        keywords: ["pedido", "pedidos", "nota", "notas", "encargo", "orden", "ordenes"],
-      },
+    ],
+  },
+  {
+    title: "Compras",
+    adminOnly: true,
+    items: [
       {
         href: "/proveedores",
         label: "Proveedores",
         icon: Truck,
         adminOnly: true,
-        enMas: true,
         keywords: ["proveedor", "proveedores", "suministro", "suministros", "acreedor"],
       },
+      {
+        href: "/pedidos",
+        label: "Pedidos",
+        icon: StickyNote,
+        adminOnly: true,
+        keywords: ["pedido", "pedidos", "nota", "notas", "encargo", "orden", "ordenes"],
+      },
+    ],
+  },
+  {
+    title: "Mi tienda",
+    adminOnly: true,
+    items: [
       {
         href: "/usuarios",
         label: "Usuarios",
         icon: Users,
         adminOnly: true,
-        enMas: true,
       },
       {
         href: "/configuracion",
         label: "Configuración",
         icon: Settings,
         adminOnly: true,
-        enMas: true,
       },
     ],
   },
@@ -157,11 +164,13 @@ export function navItemsFor(
   sections: NavSection[],
   isAdmin: boolean,
 ): NavItem[] {
-  return sections.flatMap((s) =>
-    s.items.filter(
-      (i) => (isAdmin || !i.adminOnly) && (isAdmin || !i.ocultoParaCajero),
-    ),
-  );
+  return sections
+    .filter((s) => isAdmin || !s.adminOnly)
+    .flatMap((s) =>
+      s.items.filter(
+        (i) => (isAdmin || !i.adminOnly) && (isAdmin || !i.ocultoParaCajero),
+      ),
+    );
 }
 
 /** Regla de ruta activa compartida por el menú y la barra superior. */
