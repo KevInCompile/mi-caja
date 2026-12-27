@@ -15,8 +15,10 @@ import {
 } from "@/components/ui/card";
 import { PageHeading } from "@/components/page-heading";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { AppVersion } from "@/components/app-version";
 import { DiaCorteForm } from "./configuracion-view";
 import { etiquetaPeriodo, periodoKeyDe } from "@/lib/dates";
+import { BUILD_SHA, formatAppVersion } from "@/lib/version";
 
 const PESTANA =
   "h-auto! flex-none rounded-none border-0 bg-transparent! px-4 py-3 text-sm shadow-none! after:inset-x-0! after:-bottom-px! after:z-10 after:h-0.5! after:opacity-0 data-active:bg-transparent! data-active:shadow-none! data-active:after:opacity-100 dark:data-active:border-transparent dark:data-active:bg-transparent!";
@@ -102,6 +104,24 @@ export default async function ConfiguracionPage() {
             </CardContent>
           </TabsContent>
         </Tabs>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Versión de la app</CardTitle>
+          <CardDescription>
+            Identificador SemVer del despliegue actual. Sirve para confirmar
+            qué build está corriendo en producción o en una preview.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-2">
+          <AppVersion className="text-sm font-medium text-foreground" />
+          <p className="text-xs text-muted-foreground">
+            {BUILD_SHA
+              ? `Commit ${BUILD_SHA} · ${formatAppVersion()}`
+              : "Sin SHA de Vercel (entorno local o build sin metadatos de git)."}
+          </p>
+        </CardContent>
       </Card>
     </div>
   );
