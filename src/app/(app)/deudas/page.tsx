@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/db";
 import { requireAdminPage, requireTiendaId } from "@/lib/auth-guard";
+import { hoyBogotaUTC } from "@/lib/dates";
 import { DeudasView } from "./deudas-view";
 import {
   filtraDeudas,
@@ -21,6 +22,7 @@ export default async function DeudasPage({ searchParams }: Props) {
   const tiendaId = await requireTiendaId();
   const params = await searchParams;
   const estado = parseEstadoDeuda(params.estado);
+  const hoy = hoyBogotaUTC();
 
   const deudas = await prisma.deuda.findMany({
     where: { tiendaId },
@@ -35,10 +37,13 @@ export default async function DeudasPage({ searchParams }: Props) {
     nota: d.nota,
     pagado: d.pagado,
     fechaPago: d.fechaPago,
+    fechaVencimiento: d.fechaVencimiento,
   }));
 
   const visibles = ordenaDeudas(filtraDeudas(rows, estado));
   const totales = totalesDeudas(visibles);
 
-  return <DeudasView deudas={visibles} estado={estado} totales={totales} />;
+  return (
+    <DeudasView deudas={visibles} estado={estado} totales={totales} hoy={hoy} />
+  );
 }

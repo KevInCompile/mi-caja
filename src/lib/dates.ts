@@ -57,6 +57,21 @@ export function fromISODate(s: string): Date {
   return new Date(Date.UTC(y, m - 1, d));
 }
 
+/**
+ * «Hoy» calendario en America/Bogota, como medianoche UTC de ese día.
+ *
+ * En Vercel el reloj del servidor es UTC: entre las 19:00 y 23:59 de
+ * Bogotá la fecha UTC ya es el día siguiente, y un `startOfDayUTC(new
+ * Date())` marcaría vencida una deuda que todavía vence «hoy» en la
+ * tienda. Este helper evita ese salto.
+ */
+export function hoyBogotaUTC(ahora: Date = new Date()): Date {
+  const iso = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Bogota",
+  }).format(ahora);
+  return fromISODate(iso);
+}
+
 export function dateInRangeUTC(fecha: Date, desde: Date, hasta: Date): boolean {
   const t = startOfDayUTC(fecha).getTime();
   return (
