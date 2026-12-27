@@ -11,12 +11,7 @@ export const BUILD_SHA: string | null = normalizarSha(
   process.env.NEXT_PUBLIC_BUILD_SHA,
 );
 
-export function formatAppVersion(
-  version: string = APP_VERSION,
-  sha: string | null | undefined = BUILD_SHA,
-): string {
+export function formatAppVersion(version: string = APP_VERSION): string {
   const base = version.replace(/^v/i, "");
-  const short = normalizarSha(sha ?? null);
-  if (short) return `v${base} · ${short}`;
   return `v${base}`;
 }

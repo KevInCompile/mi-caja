@@ -5,6 +5,14 @@ Todos los cambios notables de este proyecto se documentan en este archivo.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/),
 y este proyecto adhiere a [Semantic Versioning](https://semver.org/lang/es/).
 
+## [1.3.2] - 2026-12-27
+
+### Corregido
+
+- La etiqueta de versión en la interfaz (sidebar, menú móvil, login y
+  configuración) muestra solo el SemVer (`vX.Y.Z`), sin el hash del
+  commit al lado.
+
 ## [1.3.1] - 2026-12-27
 
 ### Corregido
