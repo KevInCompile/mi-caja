@@ -42,7 +42,23 @@ export default async function ProveedoresPage({ searchParams }: Props) {
       by: ["proveedorId"],
       where: {
         tiendaId,
-        estado: { contains: "pendiente", mode: "insensitive" },
+        OR: [
+          { estado: null },
+          {
+            AND: [
+              {
+                NOT: {
+                  estado: { contains: "recibid", mode: "insensitive" },
+                },
+              },
+              {
+                NOT: {
+                  estado: { contains: "cancel", mode: "insensitive" },
+                },
+              },
+            ],
+          },
+        ],
       },
       _count: { _all: true },
     }),

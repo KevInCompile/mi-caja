@@ -2,6 +2,7 @@
 
 import { useMemo, useState, useTransition, type KeyboardEvent } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { Plus, Search, Truck } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeading } from "@/components/page-heading";
@@ -21,6 +22,10 @@ import { ConfirmDialog } from "@/components/confirm-dialog";
 import { ProveedorForm } from "./proveedor-form";
 import { MOBILE_FAB_CLASS } from "@/lib/mobile-fab";
 import { formatCOP } from "@/lib/format";
+import {
+  hrefGastosProveedor,
+  normalizaBusqueda,
+} from "@/lib/proveedores";
 import {
   detallePorId,
   esObjetivoInteractivo,
@@ -44,17 +49,28 @@ export function ProveedoresView({
 }: {
   proveedores: ProveedorView[];
 }) {
+  const searchParams = useSearchParams();
   const [open, setOpen] = useState(false);
   const [busqueda, setBusqueda] = useState("");
   const [detalleId, setDetalleId] = useState<string | null>(null);
 
   const filtrados = useMemo(() => {
-    const q = busqueda.trim().toLowerCase();
+    const q = normalizaBusqueda(busqueda.trim());
     if (!q) return proveedores;
-    return proveedores.filter((p) => p.nombre.toLowerCase().includes(q));
+    return proveedores.filter((p) =>
+      normalizaBusqueda(p.nombre).includes(q),
+    );
   }, [proveedores, busqueda]);
 
   const detalle = detallePorId(proveedores, detalleId);
+
+  const hrefGastos = detalle
+    ? hrefGastosProveedor(detalle.id, {
+        mes: searchParams.get("mes"),
+        desde: searchParams.get("desde"),
+        hasta: searchParams.get("hasta"),
+      })
+    : "/gastos";
 
   return (
     <div className="space-y-4">
@@ -150,7 +166,7 @@ export function ProveedoresView({
                   label: "Gastos",
                   value: (
                     <Link
-                      href={`/gastos?proveedorId=${detalle.id}`}
+                      href={hrefGastos}
                       className="text-link underline-offset-4 hover:underline"
                     >
                       Ver en gastos
@@ -191,6 +207,20 @@ export function ProveedoresView({
   );
 }
 
+function esInteractivoInterno(
+  target: EventTarget | null,
+  current: EventTarget | null,
+): boolean {
+  if (!(target instanceof Element) || !(current instanceof Element)) {
+    return false;
+  }
+  if (!esObjetivoInteractivo(target)) return false;
+  const interactive = target.closest(
+    "button, a, input, select, textarea, label, [role='button'], [role='link'], [role='menuitem'], [role='checkbox'], [contenteditable='true']",
+  );
+  return interactive != null && interactive !== current;
+}
+
 function ProveedorCard({
   proveedor,
   onOpen,
@@ -200,7 +230,7 @@ function ProveedorCard({
 }) {
   function handleKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     if (!esTeclaDeActivacion(event.key)) return;
-    if (esObjetivoInteractivo(event.target)) return;
+    if (esInteractivoInterno(event.target, event.currentTarget)) return;
     event.preventDefault();
     onOpen();
   }
@@ -216,10 +246,11 @@ function ProveedorCard({
 
   return (
     <div
+      role="button"
       tabIndex={0}
       aria-label={`Ver detalle de ${proveedor.nombre}`}
       onClick={(event) => {
-        if (esObjetivoInteractivo(event.target)) return;
+        if (esInteractivoInterno(event.target, event.currentTarget)) return;
         onOpen();
       }}
       onKeyDown={handleKeyDown}
@@ -232,7 +263,7 @@ function ProveedorCard({
       <div className="flex items-start gap-3">
         <span
           aria-hidden
-          className="grid size-10 shrink-0 place-items-center rounded-lg bg-sidebar-accent text-link dark:bg-blue-800 dark:text-blue-200"
+          className="grid size-10 shrink-0 place-items-center rounded-lg bg-sidebar-accent text-sidebar-accent-foreground"
         >
           <Truck className="size-5" />
         </span>

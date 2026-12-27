@@ -6,6 +6,12 @@ import {
   type ProveedorView,
 } from "../src/app/(app)/proveedores/proveedores-view";
 
+const searchParamsState = new URLSearchParams();
+
+vi.mock("next/navigation", () => ({
+  useSearchParams: () => searchParamsState,
+}));
+
 vi.mock("next/link", () => ({
   default: ({
     href,
@@ -32,6 +38,9 @@ vi.mock("../src/server/actions/proveedores", () => ({
 
 afterEach(() => {
   cleanup();
+  for (const key of [...searchParamsState.keys()]) {
+    searchParamsState.delete(key);
+  }
 });
 
 const PROVEEDORES: ProveedorView[] = [
@@ -68,34 +77,45 @@ describe("ProveedoresView", () => {
   it("muestra tarjetas con compras del periodo e inactivos", () => {
     render(<ProveedoresView proveedores={PROVEEDORES} />);
 
-    expect(screen.getByLabelText("Ver detalle de Postobón")).toBeTruthy();
-    expect(screen.getByLabelText("Ver detalle de Alpina")).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: "Ver detalle de Postobón" }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: "Ver detalle de Alpina" }),
+    ).toBeTruthy();
     expect(screen.getAllByText("Compras del periodo").length).toBe(3);
     expect(screen.getAllByText(/\$\s?0/).length).toBeGreaterThan(0);
     expect(screen.getByText("Inactivo")).toBeTruthy();
     expect(screen.getByText(/1 pedido pendiente/)).toBeTruthy();
   });
 
-  it("filtra por nombre", () => {
+  it("filtra por nombre ignorando tildes", () => {
     render(<ProveedoresView proveedores={PROVEEDORES} />);
 
     fireEvent.change(screen.getByLabelText("Buscar proveedor por nombre"), {
-      target: { value: "alp" },
+      target: { value: "postobon" },
     });
 
-    expect(screen.getByLabelText("Ver detalle de Alpina")).toBeTruthy();
-    expect(screen.queryByLabelText("Ver detalle de Postobón")).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "Ver detalle de Postobón" }),
+    ).toBeTruthy();
+    expect(
+      screen.queryByRole("button", { name: "Ver detalle de Alpina" }),
+    ).toBeNull();
   });
 
-  it("abre y cierra el DetailSheet desde la tarjeta", () => {
+  it("abre el DetailSheet con enlace a gastos preservando el periodo", () => {
+    searchParamsState.set("mes", "2026-09");
     render(<ProveedoresView proveedores={PROVEEDORES} />);
 
-    fireEvent.click(screen.getByLabelText("Ver detalle de Postobón"));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Ver detalle de Postobón" }),
+    );
 
     const dialog = screen.getByRole("dialog");
     expect(within(dialog).getByRole("heading", { name: "Postobón" })).toBeTruthy();
     expect(within(dialog).getByText("Ver en gastos").getAttribute("href")).toBe(
-      "/gastos?proveedorId=p1",
+      "/gastos?proveedores=p1&mes=2026-09",
     );
     expect(within(dialog).getByText("Ir a pedidos").getAttribute("href")).toBe(
       "/pedidos",
@@ -105,12 +125,30 @@ describe("ProveedoresView", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
+  it("preserva desde/hasta en el enlace a gastos cuando no hay mes", () => {
+    searchParamsState.set("desde", "2026-09-01");
+    searchParamsState.set("hasta", "2026-09-30");
+    render(<ProveedoresView proveedores={PROVEEDORES} />);
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Ver detalle de Postobón" }),
+    );
+
+    expect(
+      within(screen.getByRole("dialog"))
+        .getByText("Ver en gastos")
+        .getAttribute("href"),
+    ).toBe("/gastos?proveedores=p1&desde=2026-09-01&hasta=2026-09-30");
+  });
+
   it("cierra el detalle si el proveedor desaparece de la lista viva", () => {
     const { rerender } = render(
       <ProveedoresView proveedores={PROVEEDORES} />,
     );
 
-    fireEvent.click(screen.getByLabelText("Ver detalle de Postobón"));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Ver detalle de Postobón" }),
+    );
     expect(screen.getByRole("dialog")).toBeTruthy();
 
     rerender(
@@ -125,9 +163,10 @@ describe("ProveedoresView", () => {
 
   it("abre el detalle con Enter", () => {
     render(<ProveedoresView proveedores={PROVEEDORES} />);
-    fireEvent.keyDown(screen.getByLabelText("Ver detalle de Coca-Cola"), {
-      key: "Enter",
-    });
+    fireEvent.keyDown(
+      screen.getByRole("button", { name: "Ver detalle de Coca-Cola" }),
+      { key: "Enter" },
+    );
     expect(
       within(screen.getByRole("dialog")).getByRole("heading", {
         name: "Coca-Cola",
