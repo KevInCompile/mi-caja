@@ -15,6 +15,7 @@ const FAB_CONSUMERS = [
   "src/app/(app)/transferencia/transferencia-form.tsx",
   "src/app/(app)/deudas/deudas-view.tsx",
   "src/app/(app)/proveedores/proveedores-view.tsx",
+  "src/app/(app)/pedidos/pedidos-view.tsx",
   "src/app/(app)/usuarios/usuarios-view.tsx",
   "src/app/(app)/cierre/cierre-view.tsx",
   "src/components/form-sheet.tsx",
