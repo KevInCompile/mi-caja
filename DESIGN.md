@@ -220,9 +220,6 @@ estado o acento. Están prohibidos, entre otros:
 
 `amber-*`, `rose-*`, `orange-*`, `pink-*`, `yellow-*`, `emerald-*`, `purple-*`
 
-Hoy quedan **15 usos legados** (`amber-*`, `rose-*`, `orange-*`) en
-`src/app/(app)/`; su limpieza está programada para el Bloque 7.
-
 Los estados salen de los tokens semánticos (`--success`, `--danger`,
 `--pending`, `--mark` y sus variantes `-soft` / `-border`). La marca sale de
 `--blue-*` y de los alias de interfaz. Si hace falta un tono nuevo, se agrega

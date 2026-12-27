@@ -10,6 +10,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
+import { BrandMark } from "@/components/brand-mark";
 import { Button } from "@/components/ui/button";
 import { SidebarNav, type NavBadges } from "@/components/sidebar-nav";
 import { NAV_SECTIONS, rutaActiva, tabsMobileFor } from "@/lib/nav";
@@ -50,12 +51,20 @@ export function MobileMenuButton({
           className="flex w-72 flex-col overflow-y-auto border-r border-sidebar-border bg-sidebar p-0 text-sidebar-foreground [&_[data-slot=sheet-close]]:text-sidebar-muted [&_[data-slot=sheet-close]]:hover:bg-sidebar-hover [&_[data-slot=sheet-close]]:hover:text-sidebar-hover-foreground"
         >
           <SheetHeader className="space-y-0 px-4 py-4 text-left">
-            <SheetTitle className="flex items-center text-sidebar-foreground">
+            <SheetTitle className="flex items-center gap-3 text-sidebar-foreground">
+              <BrandMark />
               <span className="flex min-w-0 flex-col">
-                <span className="font-heading text-base font-medium">Mi Caja</span>
-                <span className="truncate text-xs font-normal text-sidebar-muted">
-                  {nombreTienda}
+                <span className="font-heading text-base font-extrabold leading-none">
+                  Mi Caja
                 </span>
+                <span className="mt-1 text-xs font-normal text-sidebar-muted">
+                  La tienda, en orden.
+                </span>
+                {nombreTienda ? (
+                  <span className="mt-1 truncate text-xs font-normal text-sidebar-muted">
+                    {nombreTienda}
+                  </span>
+                ) : null}
               </span>
             </SheetTitle>
           </SheetHeader>

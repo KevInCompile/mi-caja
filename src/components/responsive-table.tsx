@@ -1,5 +1,6 @@
 "use client";
 
+import type { KeyboardEvent, MouseEvent } from "react";
 import {
   Table,
   TableBody,
@@ -9,6 +10,10 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Card, CardContent } from "@/components/ui/card";
+import {
+  esObjetivoInteractivo,
+  esTeclaDeActivacion,
+} from "@/lib/row-interaction";
 import { cn } from "@/lib/utils";
 
 type Column<T> = {
@@ -35,6 +40,8 @@ type Props<T> = {
   rowClassName?: (row: T) => string | undefined;
   /** clave única estable por fila */
   rowKey: (row: T, index: number) => string;
+  /** Al tocar la fila (desktop o card mobile). No dispara sobre controles internos. */
+  onRowClick?: (row: T) => void;
 };
 
 /**
@@ -51,6 +58,7 @@ export function ResponsiveTable<T>({
   emptyMessage = "Sin resultados.",
   rowClassName,
   rowKey,
+  onRowClick,
 }: Props<T>) {
   if (rows.length === 0) {
     return (
@@ -62,11 +70,29 @@ export function ResponsiveTable<T>({
 
   const visibleCols = columns.filter((c) => !c.hideOnMobile);
   const cardFields: Field<T>[] =
-    fields ?? visibleCols.map((c) => ({ key: c.key, label: c.header, render: (row) => c.cell(row, rows.indexOf(row)) }));
+    fields ??
+    visibleCols.map((c) => ({
+      key: c.key,
+      label: c.header,
+      render: (row) => c.cell(row, rows.indexOf(row)),
+    }));
+
+  function handleClick(row: T, event: MouseEvent) {
+    if (!onRowClick) return;
+    if (esObjetivoInteractivo(event.target)) return;
+    onRowClick(row);
+  }
+
+  function handleKeyDown(row: T, event: KeyboardEvent) {
+    if (!onRowClick) return;
+    if (!esTeclaDeActivacion(event.key)) return;
+    if (esObjetivoInteractivo(event.target)) return;
+    event.preventDefault();
+    onRowClick(row);
+  }
 
   return (
     <>
-      {/* Tabla: solo en md+ */}
       <div className="hidden md:block overflow-x-auto">
         <Table>
           <TableHeader>
@@ -89,7 +115,13 @@ export function ResponsiveTable<T>({
             {rows.map((row, i) => (
               <TableRow
                 key={rowKey(row, i)}
-                className={rowClassName?.(row)}
+                className={cn(
+                  rowClassName?.(row),
+                  onRowClick && "cursor-pointer",
+                )}
+                tabIndex={onRowClick ? 0 : undefined}
+                onClick={(e) => handleClick(row, e)}
+                onKeyDown={(e) => handleKeyDown(row, e)}
               >
                 {columns.map((c) => (
                   <TableCell
@@ -108,10 +140,18 @@ export function ResponsiveTable<T>({
         </Table>
       </div>
 
-      {/* Cards: solo en mobile */}
       <div className="md:hidden space-y-3">
         {rows.map((row, i) => (
-          <Card key={rowKey(row, i)} className={rowClassName?.(row)}>
+          <Card
+            key={rowKey(row, i)}
+            className={cn(
+              rowClassName?.(row),
+              onRowClick && "cursor-pointer",
+            )}
+            tabIndex={onRowClick ? 0 : undefined}
+            onClick={(e) => handleClick(row, e)}
+            onKeyDown={(e) => handleKeyDown(row, e)}
+          >
             <CardContent className="p-4 space-y-2">
               {cardFields.map((f) => (
                 <div

@@ -16,7 +16,10 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { faltantesDeLinea, UMBRAL_CONFIANZA } from "@/lib/ingesta";
 import { formatCOP } from "@/lib/format";
-import { ETIQUETA_TIPO_RETIRO } from "@/components/status-badge";
+import {
+  ETIQUETA_TIPO_RETIRO,
+  StatusBadge,
+} from "@/components/status-badge";
 import {
   confirmarBorradorAction,
   descartarBorradorAction,
@@ -79,12 +82,10 @@ function LineaCampos({
       <div className="flex flex-wrap items-center gap-2">
         <Badge variant="secondary">{ETIQUETA_TIPO[linea.tipo]}</Badge>
         {dudosa && (
-          <Badge variant="outline" className="text-amber-600 dark:text-amber-400">
-            revise esta
-          </Badge>
+          <StatusBadge tono="alerta">revise esta</StatusBadge>
         )}
         {falta.length > 0 && (
-          <span className="flex items-center gap-1 text-xs text-amber-600 dark:text-amber-400">
+          <span className="flex items-center gap-1 text-xs text-pending">
             <AlertTriangle className="size-3.5" />
             Falta {falta.join(", ")}
           </span>
@@ -385,7 +386,7 @@ export function BorradorCard({ borrador }: { borrador: BorradorView }) {
                     </Button>
                   )}
                   {conFaltantes && (
-                    <span className="text-xs text-amber-600 dark:text-amber-400">
+                    <span className="text-xs text-pending">
                       Complete lo que falta para cargar.
                     </span>
                   )}

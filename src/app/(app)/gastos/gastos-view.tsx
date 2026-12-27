@@ -126,7 +126,7 @@ export function GastosView({
               side="right"
               className="w-full sm:max-w-xl p-0 gap-0"
             >
-              <SheetHeader className="px-6 py-4 border-b bg-amber-50/50 dark:bg-amber-950/20">
+              <SheetHeader className="px-6 py-4 border-b bg-muted/40">
                 <SheetTitle>Nuevo gasto</SheetTitle>
                 <SheetDescription>
                   Registre una compra de mercancía.
@@ -237,7 +237,7 @@ export function GastosView({
           side="bottom"
           className="w-full max-h-[90vh] p-0 gap-0 rounded-t-2xl"
         >
-          <SheetHeader className="px-6 py-4 border-b bg-amber-50/50 dark:bg-amber-950/20">
+          <SheetHeader className="px-6 py-4 border-b bg-muted/40">
             <div className="flex items-start justify-between gap-3">
               <div className="space-y-1">
                 <SheetTitle>Nuevo gasto</SheetTitle>

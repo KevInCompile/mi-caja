@@ -48,7 +48,7 @@ export function ProveedoresView({ proveedores }: { proveedores: ProveedorView[] 
             side="right"
             className="w-full sm:max-w-xl p-0 gap-0"
           >
-            <SheetHeader className="px-6 py-4 border-b bg-orange-50/50 dark:bg-orange-950/20">
+            <SheetHeader className="px-6 py-4 border-b bg-muted/40">
               <SheetTitle>Nuevo proveedor</SheetTitle>
               <SheetDescription>
                 Se autocompleta al registrar gastos.
@@ -85,7 +85,7 @@ export function ProveedoresView({ proveedores }: { proveedores: ProveedorView[] 
           type="button"
           onClick={() => setOpen(true)}
           size="icon"
-          className="size-14 rounded-full shadow-lg bg-orange-600 hover:bg-orange-700 text-white"
+          className="size-14 rounded-full shadow-lg bg-primary hover:bg-primary-hover text-primary-foreground"
           aria-label="Nuevo proveedor"
         >
           <Plus className="size-6" />
