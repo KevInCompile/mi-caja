@@ -5,6 +5,17 @@ Todos los cambios notables de este proyecto se documentan en este archivo.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/),
 y este proyecto adhiere a [Semantic Versioning](https://semver.org/lang/es/).
 
+## [1.2.0] - 2026-12-27
+
+### Añadido
+
+- Tabla compacta de «Cierres anteriores» (desktop y mobile) con
+  `DetailSheet` para ver motivo, responsable y editar o eliminar.
+- Vencimiento visible en Deudas (vencida / por vencer / en plazo) reutilizando
+  `estadoVencimiento`, expuesto en `DeudaResumen.fechaVencimiento`.
+- `DetailSheet` en Deudas: detalle completo con aviso de que marcar pagada no
+  mueve el balance, y cierre automático si el ítem deja de existir en la lista.
+
 ## [1.0.0] - 2026-12-26
 
 ### Añadido

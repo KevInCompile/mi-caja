@@ -14,7 +14,8 @@
  */
 
 import { z } from "zod";
-import { fromISODate, startOfDayUTC } from "./dates";
+import { estadoVencimiento } from "./avisos";
+import { formatShortDate, fromISODate, startOfDayUTC } from "./dates";
 import { pickTextParam } from "./search-params";
 
 /** Filtro de la lista por estado de la deuda. */
@@ -37,7 +38,45 @@ export type DeudaResumen = {
   nota: string | null;
   pagado: boolean;
   fechaPago: Date | null;
+  fechaVencimiento: Date | null;
 };
+
+/** Etiqueta visible del vencimiento en la lista y el detalle. */
+export type EtiquetaVencimiento = {
+  texto: string;
+  tono: "danger" | "pending" | "muted";
+};
+
+/**
+ * Texto y tono del vencimiento según `estadoVencimiento`.
+ *
+ * Solo hay etiqueta si hay fecha. Vencida / por vencer / en plazo
+ * (más de 3 días) comparten el verbo según el caso.
+ */
+export function etiquetaVencimientoDeuda(
+  fechaVencimiento: Date | null,
+  hoy: Date,
+): EtiquetaVencimiento | null {
+  if (!fechaVencimiento) return null;
+  const estado = estadoVencimiento(fechaVencimiento, hoy);
+  if (estado === "sin-fecha") return null;
+  const fecha = formatShortDate(fechaVencimiento);
+  if (estado === "vencida") {
+    return { texto: `Venció el ${fecha}`, tono: "danger" };
+  }
+  if (estado === "por-vencer") {
+    return { texto: `Vence el ${fecha}`, tono: "pending" };
+  }
+  return { texto: `Vence el ${fecha}`, tono: "muted" };
+}
+
+export function claseTonoVencimiento(
+  tono: EtiquetaVencimiento["tono"],
+): string {
+  if (tono === "danger") return "text-danger font-medium";
+  if (tono === "pending") return "text-pending font-medium";
+  return "text-muted-foreground";
+}
 
 /** Datos ya validados de una deuda nueva. */
 export type DeudaInput = {

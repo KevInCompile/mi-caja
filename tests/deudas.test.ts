@@ -5,6 +5,8 @@ import {
   filtraDeudas,
   totalesDeudas,
   ordenaDeudas,
+  etiquetaVencimientoDeuda,
+  claseTonoVencimiento,
   type EstadoDeuda,
   type DeudaResumen,
 } from "../src/lib/deudas";
@@ -30,6 +32,7 @@ const deuda = (overrides: Partial<DeudaResumen> & { id: string }): DeudaResumen 
   nota: null,
   pagado: false,
   fechaPago: null,
+  fechaVencimiento: null,
   ...overrides,
 });
 
@@ -315,5 +318,60 @@ describe("validaDeuda · fecha de vencimiento", () => {
   it("rechaza una fecha de vencimiento que no existe", () => {
     const r = validaDeuda({ ...base, fechaVencimiento: "2026-02-31" }, hoy);
     expect(r.ok).toBe(false);
+  });
+});
+
+describe("DeudaResumen.fechaVencimiento", () => {
+  it("expone el vencimiento en el resumen serializable", () => {
+    const resumen = deuda({
+      id: "v1",
+      fechaVencimiento: dia("2026-12-20"),
+    });
+    expect(resumen.fechaVencimiento?.toISOString().slice(0, 10)).toBe(
+      "2026-12-20",
+    );
+  });
+
+  it("acepta null cuando no hay vencimiento", () => {
+    expect(deuda({ id: "v2" }).fechaVencimiento).toBeNull();
+  });
+});
+
+describe("etiquetaVencimientoDeuda", () => {
+  const hoy = dia("2026-12-14");
+
+  it("sin fecha no muestra etiqueta", () => {
+    expect(etiquetaVencimientoDeuda(null, hoy)).toBeNull();
+  });
+
+  it("vencida → Venció el {fecha} con tono danger", () => {
+    const etiqueta = etiquetaVencimientoDeuda(dia("2026-12-10"), hoy);
+    expect(etiqueta).toEqual({
+      texto: "Venció el 10/12/2026",
+      tono: "danger",
+    });
+    expect(claseTonoVencimiento(etiqueta!.tono)).toBe(
+      "text-danger font-medium",
+    );
+  });
+
+  it("por vencer (≤3 días) → Vence el {fecha} con tono pending", () => {
+    const etiqueta = etiquetaVencimientoDeuda(dia("2026-12-16"), hoy);
+    expect(etiqueta).toEqual({
+      texto: "Vence el 16/12/2026",
+      tono: "pending",
+    });
+    expect(claseTonoVencimiento(etiqueta!.tono)).toBe(
+      "text-pending font-medium",
+    );
+  });
+
+  it("en plazo → Vence el {fecha} con tono muted", () => {
+    const etiqueta = etiquetaVencimientoDeuda(dia("2026-12-31"), hoy);
+    expect(etiqueta).toEqual({
+      texto: "Vence el 31/12/2026",
+      tono: "muted",
+    });
+    expect(claseTonoVencimiento(etiqueta!.tono)).toBe("text-muted-foreground");
   });
 });

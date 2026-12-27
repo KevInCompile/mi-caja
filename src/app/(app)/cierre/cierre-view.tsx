@@ -119,6 +119,7 @@ export function CierreView({
           const sugerida = aperturasPorDefecto[key];
           const esSugerida = sugerida !== undefined;
           return {
+            id: key,
             fecha: s.fecha.toISOString(),
             cajaApertura: esSugerida ? sugerida : s.cajaApertura,
             cajaAperturaEsSugerida: esSugerida,

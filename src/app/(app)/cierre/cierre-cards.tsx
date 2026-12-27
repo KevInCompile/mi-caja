@@ -1,12 +1,11 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import { toast } from "sonner";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import {
   AlertTriangle,
@@ -17,16 +16,25 @@ import {
   Save,
   Trash2,
 } from "lucide-react";
+import { DetailSheet } from "@/components/detail-sheet";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import { formatCOP, formatShortDate } from "@/lib/format";
 import { diaSemana } from "@/lib/dates";
 import {
   guardarCierreAction,
   eliminarCierreAction,
 } from "@/server/actions/cierre";
-import { ConfirmDialog } from "@/components/confirm-dialog";
 import { MOTIVOS_DESCUADRE, etiquetaMotivo } from "@/lib/cierre-constancia";
+import {
+  detallePorId,
+  esObjetivoInteractivo,
+  esTeclaDeActivacion,
+} from "@/lib/row-interaction";
+import { cn } from "@/lib/utils";
+import { StatusBadge } from "@/components/status-badge";
 
 type RowView = {
+  id: string;
   fecha: string;
   cajaApertura: number;
   /**
@@ -55,6 +63,46 @@ type RowView = {
   anotadoPor: string | null;
 };
 
+export function formatoDescuadreCompacto(descuadre: number | null): {
+  texto: string;
+  clase: string;
+} {
+  if (descuadre == null) {
+    return {
+      texto: "—",
+      clase: "font-numeric tabular-nums text-muted-foreground",
+    };
+  }
+  const monto = formatCOP(Math.abs(descuadre));
+  if (descuadre < 0) {
+    return {
+      texto: `−${monto}`,
+      clase: "font-numeric tabular-nums text-danger",
+    };
+  }
+  if (descuadre === 0) {
+    return {
+      texto: formatCOP(0),
+      clase: "font-numeric tabular-nums text-success",
+    };
+  }
+  return {
+    texto: `+${monto}`,
+    clase: "font-numeric tabular-nums",
+  };
+}
+
+export function estadoCierreDetalle(
+  descuadre: number | null,
+): "Cuadrado" | "Con descuadre" | "Sin conteo" {
+  if (descuadre == null) return "Sin conteo";
+  if (descuadre === 0) return "Cuadrado";
+  return "Con descuadre";
+}
+
+const FILA_CLICKABLE =
+  "cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50";
+
 export function CierreCards({
   rows,
   pendientes,
@@ -63,6 +111,10 @@ export function CierreCards({
   pendientes: string[];
 }) {
   const pendientesSet = new Set(pendientes);
+  const anteriores = rows.slice(1);
+  const [detalleId, setDetalleId] = useState<string | null>(null);
+  const detalle = detallePorId(anteriores, detalleId);
+
   return (
     <div className="space-y-3">
       {rows.length === 0 && pendientes.length === 0 && (
@@ -83,18 +135,438 @@ export function CierreCards({
         <PendienteCard key={fecha} fecha={fecha} />
       ))}
 
-      {rows.length > 1 ? (
-        <h2 className="pt-2 font-heading text-lg font-bold">Días anteriores</h2>
+      {anteriores.length > 0 ? (
+        <CierresAnteriores
+          rows={anteriores}
+          onSelect={(id) => setDetalleId(id)}
+        />
       ) : null}
 
-      {rows.slice(1).map((r) => (
-        <CierreCard
-          key={r.fecha}
-          row={r}
-          hasMovimiento={pendientesSet.has(r.fecha.slice(0, 10))}
-        />
-      ))}
+      <DetalleCierreAnteriorSheet
+        detalle={detalle}
+        hasMovimiento={
+          detalle
+            ? pendientesSet.has(detalle.fecha.slice(0, 10))
+            : false
+        }
+        onOpenChange={(open) => {
+          if (!open) setDetalleId(null);
+        }}
+      />
     </div>
+  );
+}
+
+function CierresAnteriores({
+  rows,
+  onSelect,
+}: {
+  rows: RowView[];
+  onSelect: (id: string) => void;
+}) {
+  function handleClick(row: RowView, event: MouseEvent) {
+    if (esObjetivoInteractivo(event.target)) return;
+    onSelect(row.id);
+  }
+
+  function handleKeyDown(row: RowView, event: KeyboardEvent) {
+    if (!esTeclaDeActivacion(event.key)) return;
+    if (esObjetivoInteractivo(event.target)) return;
+    event.preventDefault();
+    onSelect(row.id);
+  }
+
+  return (
+    <section className="space-y-3 pt-2">
+      <header>
+        <h2 className="font-heading text-lg font-bold">Cierres anteriores</h2>
+        <p className="text-sm text-muted-foreground">
+          Toque una fila para ver el motivo y el responsable
+        </p>
+      </header>
+
+      <div className="hidden overflow-x-auto rounded-xl border border-border md:block">
+        <table className="w-full text-sm" data-slot="cierres-anteriores-tabla">
+          <thead>
+            <tr className="border-b border-border bg-muted/40 text-left text-xs uppercase tracking-wide text-muted-foreground">
+              <th className="px-4 py-3 font-medium">Fecha / Revisión</th>
+              <th className="px-4 py-3 text-right font-medium">Esperado</th>
+              <th className="px-4 py-3 text-right font-medium">Contado</th>
+              <th className="px-4 py-3 text-right font-medium">Descuadre</th>
+              <th className="w-8 px-3 py-3" aria-hidden />
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row) => {
+              const date = new Date(row.fecha);
+              const descuadre = formatoDescuadreCompacto(row.descuadre);
+              const revision = row.revisadoPor ?? row.anotadoPor;
+              const label = `Ver cierre del ${formatShortDate(date)}`;
+              return (
+                <tr
+                  key={row.id}
+                  tabIndex={0}
+                  aria-label={label}
+                  className={cn(
+                    "border-b border-border last:border-0 hover:bg-muted/30",
+                    FILA_CLICKABLE,
+                  )}
+                  onClick={(e) => handleClick(row, e)}
+                  onKeyDown={(e) => handleKeyDown(row, e)}
+                >
+                  <td className="px-4 py-3">
+                    <div className="font-medium">
+                      {diaSemana(date)} {formatShortDate(date)}
+                    </div>
+                    {revision ? (
+                      <div className="text-xs text-muted-foreground">
+                        {revision}
+                      </div>
+                    ) : null}
+                  </td>
+                  <td className="px-4 py-3 text-right font-numeric tabular-nums">
+                    {formatCOP(row.efectivoAcumulado)}
+                  </td>
+                  <td className="px-4 py-3 text-right font-numeric tabular-nums">
+                    {row.efectivoRealContado == null
+                      ? "—"
+                      : formatCOP(row.efectivoRealContado)}
+                  </td>
+                  <td className={cn("px-4 py-3 text-right", descuadre.clase)}>
+                    {descuadre.texto}
+                  </td>
+                  <td className="px-3 py-3 text-muted-foreground">
+                    <ChevronRight className="size-4" aria-hidden />
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+
+      <ul
+        className="space-y-2 md:hidden"
+        data-slot="cierres-anteriores-mobile"
+      >
+        {rows.map((row) => {
+          const date = new Date(row.fecha);
+          const descuadre = formatoDescuadreCompacto(row.descuadre);
+          const label = `Ver cierre del ${formatShortDate(date)}`;
+          return (
+            <li key={row.id}>
+              <div
+                role="button"
+                tabIndex={0}
+                aria-label={label}
+                className={cn(
+                  "flex min-h-[60px] flex-col justify-center gap-1 rounded-xl border border-border bg-card px-4 py-3 hover:bg-muted/30",
+                  FILA_CLICKABLE,
+                )}
+                onClick={(e) => handleClick(row, e)}
+                onKeyDown={(e) => handleKeyDown(row, e)}
+              >
+                <div className="flex items-baseline justify-between gap-3">
+                  <span className="font-medium">
+                    {diaSemana(date)} {formatShortDate(date)}
+                  </span>
+                  <span className={descuadre.clase}>{descuadre.texto}</span>
+                </div>
+                <div className="flex items-center justify-between gap-3 text-xs text-muted-foreground">
+                  <span>
+                    Esperado{" "}
+                    <span className="font-numeric tabular-nums text-foreground">
+                      {formatCOP(row.efectivoAcumulado)}
+                    </span>
+                  </span>
+                  <span>
+                    Contado{" "}
+                    <span className="font-numeric tabular-nums text-foreground">
+                      {row.efectivoRealContado == null
+                        ? "—"
+                        : formatCOP(row.efectivoRealContado)}
+                    </span>
+                  </span>
+                </div>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
+function DetalleCierreAnteriorSheet({
+  detalle,
+  hasMovimiento,
+  onOpenChange,
+}: {
+  detalle: RowView | null;
+  hasMovimiento: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+
+  const date = detalle ? new Date(detalle.fecha) : null;
+  const fechaStr = detalle?.fecha.slice(0, 10) ?? "";
+  const estado = detalle ? estadoCierreDetalle(detalle.descuadre) : "Sin conteo";
+  const descuadre = detalle
+    ? formatoDescuadreCompacto(detalle.descuadre)
+    : null;
+
+  async function handleSubmit(formData: FormData) {
+    setSaving(true);
+    try {
+      const fd = new FormData();
+      fd.append("fecha", formData.get("fecha")?.toString() ?? "");
+      fd.append(
+        "cajaApertura",
+        formData.get("cajaApertura")?.toString() ?? "0",
+      );
+      fd.append("cajaCierre", formData.get("cajaCierre")?.toString() ?? "0");
+      fd.append(
+        "efectivoGuardado",
+        formData.get("efectivoGuardado")?.toString() ?? "0",
+      );
+      fd.append(
+        "efectivoRealContado",
+        formData.get("efectivoRealContado")?.toString() ?? "",
+      );
+      fd.append(
+        "motivoDescuadre",
+        formData.get("motivoDescuadre")?.toString() ?? "",
+      );
+      fd.append("revisadoPor", formData.get("revisadoPor")?.toString() ?? "");
+      const result = await guardarCierreAction({ ok: true, ts: 0 }, fd);
+      if (!result.ok) {
+        toast.error(result.error);
+      } else {
+        toast.success("Cierre guardado");
+        setEditing(false);
+      }
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleDelete() {
+    const fd = new FormData();
+    fd.append("fecha", fechaStr);
+    await eliminarCierreAction(fd);
+    toast.success("Cierre eliminado");
+    onOpenChange(false);
+  }
+
+  return (
+    <>
+      <DetailSheet
+        open={detalle != null}
+        onOpenChange={(open) => {
+          if (!open) setEditing(false);
+          onOpenChange(open);
+        }}
+        title={
+          date
+            ? `${diaSemana(date)} ${formatShortDate(date)}`
+            : "Cierre"
+        }
+        description={date ? formatShortDate(date) : undefined}
+        badge={
+          detalle ? (
+            <StatusBadge
+              tono={
+                estado === "Cuadrado"
+                  ? "exito"
+                  : estado === "Con descuadre"
+                    ? "peligro"
+                    : "alerta"
+              }
+            >
+              {estado}
+            </StatusBadge>
+          ) : undefined
+        }
+        monto={
+          descuadre ? (
+            <span className={descuadre.clase}>{descuadre.texto}</span>
+          ) : undefined
+        }
+        fields={
+          detalle
+            ? [
+                {
+                  label: "Efectivo esperado",
+                  value: (
+                    <span className="font-numeric tabular-nums">
+                      {formatCOP(detalle.efectivoAcumulado)}
+                    </span>
+                  ),
+                },
+                {
+                  label: "Conteo físico",
+                  value: (
+                    <span className="font-numeric tabular-nums">
+                      {detalle.efectivoRealContado == null
+                        ? "Sin conteo"
+                        : formatCOP(detalle.efectivoRealContado)}
+                    </span>
+                  ),
+                },
+                {
+                  label: "Revisado por",
+                  value:
+                    detalle.revisadoPor ??
+                    detalle.anotadoPor ??
+                    "Sin responsable",
+                },
+                {
+                  label: "Motivo de descuadre",
+                  value: detalle.motivoDescuadre
+                    ? etiquetaMotivo(detalle.motivoDescuadre)
+                    : "Sin motivo anotado",
+                },
+              ]
+            : []
+        }
+        actions={
+          detalle ? (
+            editing ? (
+              <form action={handleSubmit} className="w-full space-y-4">
+                <input type="hidden" name="fecha" value={fechaStr} />
+                <MoneyField
+                  name="cajaApertura"
+                  label="Caja de apertura"
+                  defaultValue={detalle.cajaApertura}
+                  idKey={`${fechaStr}-detalle`}
+                  help="Con lo que empezó el día."
+                />
+                <MoneyField
+                  name="cajaCierre"
+                  label="Caja al cierre"
+                  defaultValue={detalle.cajaCierre}
+                  idKey={`${fechaStr}-detalle`}
+                  help="Lo que quedó contado en caja."
+                />
+                <MoneyField
+                  name="efectivoGuardado"
+                  label="Efectivo guardado"
+                  defaultValue={detalle.efectivoGuardado}
+                  idKey={`${fechaStr}-detalle`}
+                  help="Apartado de la caja del día."
+                />
+                <div className="space-y-1.5">
+                  <Label htmlFor={`real-${fechaStr}-detalle`}>
+                    Conteo físico
+                  </Label>
+                  <Input
+                    id={`real-${fechaStr}-detalle`}
+                    name="efectivoRealContado"
+                    type="text"
+                    inputMode="numeric"
+                    defaultValue={detalle.efectivoRealContado ?? ""}
+                    placeholder="Dejar vacío si no se contó"
+                    className="font-numeric tabular-nums"
+                  />
+                </div>
+                {detalle.descuadre != null && detalle.descuadre !== 0 ? (
+                  <div className="space-y-3">
+                    <div className="space-y-1.5">
+                      <Label htmlFor={`motivo-${fechaStr}-detalle`}>
+                        Motivo del descuadre
+                      </Label>
+                      <select
+                        id={`motivo-${fechaStr}-detalle`}
+                        name="motivoDescuadre"
+                        defaultValue={detalle.motivoDescuadre ?? ""}
+                        className="h-10 w-full rounded-md border border-input bg-card px-3 text-sm"
+                      >
+                        <option value="">Seleccione un motivo</option>
+                        {MOTIVOS_DESCUADRE.map((m) => (
+                          <option key={m} value={m}>
+                            {etiquetaMotivo(m)}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor={`revisado-${fechaStr}-detalle`}>
+                        Revisado por
+                      </Label>
+                      <Input
+                        id={`revisado-${fechaStr}-detalle`}
+                        name="revisadoPor"
+                        defaultValue={detalle.revisadoPor ?? ""}
+                        maxLength={80}
+                        placeholder="Quién contó la plata"
+                      />
+                    </div>
+                  </div>
+                ) : (
+                  <>
+                    <input type="hidden" name="motivoDescuadre" value="" />
+                    <input type="hidden" name="revisadoPor" value="" />
+                  </>
+                )}
+                <div className="flex flex-wrap justify-end gap-2">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setEditing(false)}
+                  >
+                    Cancelar
+                  </Button>
+                  <Button type="submit" size="sm" disabled={saving}>
+                    <Save className="size-4" />
+                    {saving ? "Guardando…" : "Guardar"}
+                  </Button>
+                </div>
+              </form>
+            ) : (
+              <div className="flex flex-wrap justify-end gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setEditing(true)}
+                >
+                  <Pencil className="size-4" />
+                  Editar
+                </Button>
+                {!hasMovimiento ? (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setDeleteOpen(true)}
+                    className="text-muted-foreground hover:text-destructive"
+                  >
+                    <Trash2 className="size-4" />
+                    Eliminar
+                  </Button>
+                ) : null}
+              </div>
+            )
+          ) : null
+        }
+      />
+      <ConfirmDialog
+        open={deleteOpen}
+        onOpenChange={setDeleteOpen}
+        title="Eliminar cierre"
+        description={
+          date
+            ? `¿Eliminar el cierre del ${formatShortDate(date)}? Esta acción no se puede deshacer.`
+            : "¿Eliminar este cierre?"
+        }
+        confirmLabel="Eliminar"
+        variant="destructive"
+        onConfirm={handleDelete}
+      />
+    </>
   );
 }
 
@@ -147,7 +619,6 @@ function CierreCard({
   hasMovimiento: boolean;
   destacado?: boolean;
 }) {
-  const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
@@ -176,8 +647,6 @@ function CierreCard({
         "efectivoRealContado",
         formData.get("efectivoRealContado")?.toString() ?? "",
       );
-      // La constancia viaja siempre: la acción decide si hace falta según el
-      // descuadre, y así un cierre que cuadra no manda datos que no van.
       fd.append(
         "motivoDescuadre",
         formData.get("motivoDescuadre")?.toString() ?? "",
@@ -202,304 +671,25 @@ function CierreCard({
     toast.success("Cierre eliminado");
   }
 
-  if (destacado) {
-    return (
-      <CierreDeHoy
-        row={row}
-        date={date}
-        fechaStr={fechaStr}
-        tieneDescuadre={tieneDescuadre}
-        sinDescuadreYContado={sinDescuadreYContado}
-        editing={editing}
-        setEditing={setEditing}
-        saving={saving}
-        hasMovimiento={hasMovimiento}
-        onSubmit={handleSubmit}
-        onDelete={() => setDeleteOpen(true)}
-        deleteOpen={deleteOpen}
-        setDeleteOpen={setDeleteOpen}
-        onConfirmDelete={handleDelete}
-      />
-    );
-  }
+  if (!destacado) return null;
 
   return (
-    <Card
-      className={
-        tieneDescuadre
-          ? "border-danger-border bg-danger-soft"
-          : sinDescuadreYContado
-            ? "border-success/40"
-            : undefined
-      }
-    >
-      <button
-        type="button"
-        onClick={() => setOpen(!open)}
-        className="w-full text-left px-4 py-3 flex items-center gap-3"
-      >
-        {open ? (
-          <ChevronDown className="size-4 shrink-0" />
-        ) : (
-          <ChevronRight className="size-4 shrink-0" />
-        )}
-        <div className="flex-1 min-w-0">
-          <div className="flex items-baseline gap-2">
-            <span className="font-medium">{diaSemana(date)}</span>
-            <span className="text-sm text-muted-foreground">
-              {formatShortDate(date)}
-            </span>
-          </div>
-          <div className="text-xs text-muted-foreground mt-0.5 flex items-center gap-3 flex-wrap">
-            <span>
-              Caja cierre:{" "}
-              <span className="font-semibold text-foreground font-numeric tabular-nums">
-                {formatCOP(row.cajaCierre)}
-              </span>
-            </span>
-            <span>
-              Guardado:{" "}
-              <span className="font-semibold text-foreground font-numeric tabular-nums">
-                {formatCOP(row.efectivoGuardado)}
-              </span>
-            </span>
-            <span title="efectivo guardado + retiros del dia (efectivo) + gastos de caja">
-              Total venta:{" "}
-              <span className="font-semibold text-foreground font-numeric tabular-nums">
-                {formatCOP(row.totalVentaDelDia)}
-              </span>
-            </span>
-            {row.anotadoPor ? <span>Anotó {row.anotadoPor}</span> : null}
-            {tieneDescuadre && (
-              <Badge
-                variant="outline"
-                className="border-danger-border bg-danger-soft font-normal text-danger"
-              >
-                Descuadre {formatCOP(row.descuadre!)}
-              </Badge>
-            )}
-            {sinDescuadreYContado && (
-              <Badge
-                variant="secondary"
-                className="bg-success-soft font-normal text-success"
-              >
-                Cuadra ✓
-              </Badge>
-            )}
-          </div>
-        </div>
-        <div className="text-right shrink-0">
-          <div className="text-xs text-muted-foreground">Acum. efectivo</div>
-          <div className="text-base font-bold font-numeric tabular-nums">
-            {formatCOP(row.efectivoAcumulado)}
-          </div>
-        </div>
-      </button>
-
-      {open && (
-        <CardContent className="pt-0 pb-4 space-y-4">
-          <Separator />
-
-          <ol className="divide-y divide-border rounded-xl border border-border">
-            <FilaCierre n="01" titulo="Caja de apertura" detalle="Con lo que empezó el día" valor={formatCOP(row.cajaApertura)} />
-            <FilaCierre n="02" titulo="Caja al cierre" detalle="Lo que quedó contado en caja" valor={formatCOP(row.cajaCierre)} />
-            <FilaCierre n="03" titulo="Efectivo guardado" detalle="Apartado de la caja del día" valor={formatCOP(row.efectivoGuardado)} />
-            <FilaCierre
-              n="04"
-              titulo="Conteo físico"
-              detalle="Lo que usted contó"
-              valor={row.efectivoRealContado == null ? "Sin conteo" : formatCOP(row.efectivoRealContado)}
-            />
-            <FilaCierre
-              n="05"
-              titulo="Descuadre"
-              detalle={
-                row.descuadre == null
-                  ? "Aparece cuando hay conteo"
-                  : row.descuadre < 0
-                    ? "Falta plata en la caja"
-                    : row.descuadre > 0
-                      ? "Sobra plata en la caja"
-                      : "La caja cuadra"
-              }
-              valor={row.descuadre == null ? "—" : formatCOP(row.descuadre)}
-              alerta={tieneDescuadre}
-            />
-          </ol>
-
-          <div>
-            <h3 className="font-heading text-base font-bold">Cómo llegamos al cierre</h3>
-            <p className="mb-2 text-xs text-muted-foreground">Movimientos del día</p>
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-              <Metric label="Gastos de caja" value={row.gastosCaja} />
-              <Metric label="Gastos en efectivo" value={row.gastosEfectivo} />
-              <Metric label="Gastos por transferencia" value={row.gastosTransferencia} />
-              <Metric label="Retiros en efectivo" value={row.retirosEfectivo} />
-              <Metric label="Retiros por transferencia" value={row.retirosTransferencia} />
-              <Metric label="Transferencia recibida" value={row.transferenciaDia} />
-              <Metric label="Efectivo esperado" value={row.efectivoAcumulado} bold />
-            </div>
-          </div>
-
-          {tieneDescuadre && (
-            <div className="rounded-md border border-danger-border bg-danger-soft p-3 text-sm">
-              <div className="flex items-center gap-2 font-medium text-danger">
-                <AlertTriangle className="size-4" />
-                Descuadre de {formatCOP(row.descuadre!)}
-              </div>
-              {/* La constancia, si quedó: por qué no cuadró y quién contó. */}
-              {row.motivoDescuadre || row.revisadoPor ? (
-                <p className="mt-1.5 text-xs text-danger">
-                  {row.motivoDescuadre
-                    ? etiquetaMotivo(row.motivoDescuadre)
-                    : "Sin motivo anotado"}
-                  {row.revisadoPor ? ` · Revisó ${row.revisadoPor}` : null}
-                </p>
-              ) : null}
-              <p className="mt-1 text-xs text-muted-foreground">
-                Conteo físico: {formatCOP(row.efectivoRealContado ?? 0)} vs
-                acumulado: {formatCOP(row.efectivoAcumulado)}.
-                Revise si faltan gastos o retiros con Efectivo.
-              </p>
-            </div>
-          )}
-
-          {!editing ? (
-            <div className="flex items-center justify-between gap-3 flex-wrap">
-              <div className="text-sm">
-                <span className="text-muted-foreground">Caja apertura:</span>{" "}
-                <span className="font-numeric tabular-nums font-medium">
-                  {formatCOP(row.cajaApertura)}
-                </span>
-                {row.cajaAperturaEsSugerida && (
-                  <Badge
-                    variant="outline"
-                    className="ml-2 font-normal"
-                    title="Propuesta: la caja de cierre del día anterior. Todavía no está guardada."
-                  >
-                    Sugerido
-                  </Badge>
-                )}
-                {row.efectivoRealContado != null && (
-                  <>
-                    <span className="text-muted-foreground ml-4">Conteo real:</span>{" "}
-                    <span className="font-numeric tabular-nums font-medium">
-                      {formatCOP(row.efectivoRealContado)}
-                    </span>
-                  </>
-                )}
-              </div>
-              <div className="flex gap-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setEditing(true)}
-                >
-                  Editar
-                </Button>
-                {!hasMovimiento && (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => setDeleteOpen(true)}
-                    className="text-muted-foreground hover:text-destructive"
-                  >
-                    <Trash2 className="size-4" />
-                    Eliminar
-                  </Button>
-                )}
-              </div>
-            </div>
-          ) : (
-            <form
-              action={handleSubmit}
-              className="space-y-4 rounded-md border-2 border-ring bg-accent p-4"
-            >
-              <input type="hidden" name="fecha" value={fechaStr} />
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <MoneyField
-                  name="cajaApertura"
-                  label="01 · Caja de apertura"
-                  defaultValue={row.cajaApertura}
-                  idKey={fechaStr}
-                  help={
-                    row.cajaAperturaEsSugerida
-                      ? "Propuesta: la caja de cierre del día anterior. Cambiala si el día arrancó con otra plata."
-                      : "Plata que se dejó en caja para arrancar el día."
-                  }
-                />
-                <MoneyField
-                  name="cajaCierre"
-                  label="02 · Caja al cierre"
-                  defaultValue={row.cajaCierre}
-                  idKey={fechaStr}
-                  help="Lo que se contó al final del día."
-                  highlight
-                />
-                <MoneyField
-                  name="efectivoGuardado"
-                  label="03 · Efectivo guardado"
-                  defaultValue={row.efectivoGuardado}
-                  idKey={fechaStr}
-                  help="Lo que se guardó aparte de la caja."
-                  highlight
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor={`real-${fechaStr}`}>
-                  04 · Conteo físico
-                </Label>
-                <Input
-                  id={`real-${fechaStr}`}
-                  name="efectivoRealContado"
-                  type="text"
-                  inputMode="numeric"
-                  defaultValue={row.efectivoRealContado ?? ""}
-                  placeholder="Dejar vacío si no se contó"
-                  className="font-numeric tabular-nums max-w-xs"
-                />
-                <p className="text-xs text-muted-foreground">
-                  Si lo completa, se calcula el descuadre vs el acumulado.
-                </p>
-              </div>
-
-              <div className="flex gap-2 justify-end">
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => setEditing(false)}
-                >
-                  Cancelar
-                </Button>
-                <Button type="submit" size="sm" disabled={saving}>
-                  <Save className="size-4" />
-                  {saving ? "Guardando…" : "Guardar"}
-                </Button>
-              </div>
-            </form>
-          )}
-        </CardContent>
-      )}
-
-      <ConfirmDialog
-        open={deleteOpen}
-        onOpenChange={setDeleteOpen}
-        title="Eliminar cierre"
-        description={
-          hasMovimiento
-            ? "No se puede eliminar este cierre porque tiene gastos, retiros o Transferencia registrados. Borre los movimientos primero."
-            : `¿Eliminar el cierre del ${formatShortDate(date)}? Esta acción no se puede deshacer.`
-        }
-        confirmLabel="Eliminar"
-        variant="destructive"
-        onConfirm={handleDelete}
-      />
-    </Card>
+    <CierreDeHoy
+      row={row}
+      date={date}
+      fechaStr={fechaStr}
+      tieneDescuadre={tieneDescuadre}
+      sinDescuadreYContado={sinDescuadreYContado}
+      editing={editing}
+      setEditing={setEditing}
+      saving={saving}
+      hasMovimiento={hasMovimiento}
+      onSubmit={handleSubmit}
+      onDelete={() => setDeleteOpen(true)}
+      deleteOpen={deleteOpen}
+      setDeleteOpen={setDeleteOpen}
+      onConfirmDelete={handleDelete}
+    />
   );
 }
 
@@ -873,35 +1063,6 @@ function FilaCierre({
       </span>
       {accion}
     </li>
-  );
-}
-
-function Metric({
-  label,
-  value,
-  bold,
-  muted,
-}: {
-  label: string;
-  value: number;
-  bold?: boolean;
-  muted?: boolean;
-}) {
-  return (
-    <div className="rounded-md bg-muted/40 px-3 py-2">
-      <div className="text-xs uppercase tracking-wide text-muted-foreground">
-        {label}
-      </div>
-      <div
-        className={
-          "font-numeric tabular-nums " +
-          (bold ? "text-base font-bold" : "text-sm font-medium") +
-          (muted ? " text-muted-foreground" : "")
-        }
-      >
-        {formatCOP(value)}
-      </div>
-    </div>
   );
 }
 
