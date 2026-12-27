@@ -72,7 +72,7 @@ export default async function LoginPage({ searchParams }: Props) {
           ) : null}
 
           <LoginForm from={destino} />
-          <AppVersion className="mt-6 text-center" />
+          <AppVersion className="mt-6 text-center text-[#6d6458]" />
         </Hoja>
 
         <div className="mt-7 text-center">

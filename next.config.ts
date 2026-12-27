@@ -1,11 +1,9 @@
 import { readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { join } from "node:path";
 import type { NextConfig } from "next";
 
-const rootDir = dirname(fileURLToPath(import.meta.url));
 const packageJson = JSON.parse(
-  readFileSync(join(rootDir, "package.json"), "utf8"),
+  readFileSync(join(process.cwd(), "package.json"), "utf8"),
 ) as { version: string };
 
 const vercelSha = process.env.VERCEL_GIT_COMMIT_SHA ?? "";

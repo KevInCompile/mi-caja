@@ -25,7 +25,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 ## Versionado SemVer
 
-La versión viva en `"version"` de `package.json` (fuente única). `next.config.ts`
+La versión vive en `"version"` de `package.json` (fuente única). `next.config.ts`
 la expone como `NEXT_PUBLIC_APP_VERSION` y el SHA corto de Vercel como
 `NEXT_PUBLIC_BUILD_SHA`. La UI la lee vía `src/lib/version.ts` /
 `<AppVersion />`.

@@ -14,9 +14,9 @@ const packageJson = JSON.parse(
 ) as { version: string };
 
 describe("version", () => {
-  it("APP_VERSION coincide con package.json", () => {
+  it("APP_VERSION coincide con package.json y es SemVer", () => {
     expect(APP_VERSION).toBe(packageJson.version);
-    expect(APP_VERSION).toBe("1.0.0");
+    expect(APP_VERSION).toMatch(/^\d+\.\d+\.\d+$/);
   });
 
   it("BUILD_SHA es null cuando no hay SHA de Vercel", () => {
@@ -38,7 +38,7 @@ describe("version", () => {
 
   it("AppVersion renderiza la etiqueta de versión", () => {
     const html = renderToStaticMarkup(createElement(AppVersion));
-    expect(html).toContain("v1.0.0");
+    expect(html).toContain(`v${packageJson.version}`);
     expect(html).toContain('data-testid="app-version"');
     expect(html).toContain("text-xs");
     expect(html).toContain("font-numeric");
