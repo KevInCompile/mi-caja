@@ -166,7 +166,7 @@
   --accent-foreground: var(--tinta);
 
   --border: var(--renglon);
-  --input: var(--linea-firme);
+  --input: oklch(62% 0.016 87);
   --ring: var(--blue-600);
   --link: var(--blue-700);
 
