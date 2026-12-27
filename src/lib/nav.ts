@@ -216,12 +216,13 @@ export function navItemForPathname(
 }
 
 /** Páginas cuyos datos cambian según el período seleccionado. */
-const RUTAS_CON_PERIODO = [
+export const RUTAS_CON_PERIODO = [
   "/",
   "/cierre",
   "/transferencia",
   "/gastos",
   "/retiros",
+  "/proveedores",
 ] as const;
 
 /**

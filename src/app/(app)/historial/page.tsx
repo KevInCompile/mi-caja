@@ -101,7 +101,7 @@ export default async function HistorialPage({
           // Todavía no hay un CSV del historial completo: /api/exportar baja
           // una tabla por vez. Dice lo que hace en vez de prometer todo.
           <Link
-            href={`/api/exportar?tipo=gastos&desde=${toISODate(desde)}&hasta=${toISODate(hasta)}`}
+            href={`/api/exportar?archivo=gastos&desde=${toISODate(desde)}&hasta=${toISODate(hasta)}`}
             className="inline-flex h-10 items-center gap-2 rounded-md border border-border bg-card px-4 text-sm font-medium hover:bg-muted"
           >
             Exportar gastos (CSV)

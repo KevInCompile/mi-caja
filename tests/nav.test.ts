@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 import {
   NAV_SECTIONS,
+  RUTAS_CON_PERIODO,
   navItemForPathname,
   navItemsFor,
   muestraSelectorPeriodo,
@@ -93,17 +94,31 @@ describe("muestraSelectorPeriodo", () => {
       "/transferencia",
       "/gastos",
       "/retiros",
+      "/proveedores",
     ]) {
       expect(muestraSelectorPeriodo(pathname)).toBe(true);
     }
 
     for (const pathname of [
       "/pedidos",
-      "/proveedores",
       "/usuarios",
       "/configuracion",
     ]) {
       expect(muestraSelectorPeriodo(pathname)).toBe(false);
     }
+  });
+});
+
+describe("RUTAS_CON_PERIODO", () => {
+  it("incluye proveedores junto al resto de rutas con periodo", () => {
+    expect(RUTAS_CON_PERIODO).toContain("/proveedores");
+    expect([...RUTAS_CON_PERIODO]).toEqual([
+      "/",
+      "/cierre",
+      "/transferencia",
+      "/gastos",
+      "/retiros",
+      "/proveedores",
+    ]);
   });
 });
