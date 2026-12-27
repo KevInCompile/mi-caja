@@ -45,7 +45,7 @@ describe("etiquetaAccionAviso", () => {
 });
 
 describe("avisosParaResolverHoy", () => {
-  it("deja fuera los leídos y corta en 5", () => {
+  it("mantiene avisos leídos vigentes y corta en 5", () => {
     const lista = [
       aviso({ clave: "a", tipo: "BORRADORES", leido: true }),
       aviso({ clave: "b", tipo: "DESCUADRE" }),
@@ -56,28 +56,44 @@ describe("avisosParaResolverHoy", () => {
       aviso({ clave: "g", tipo: "BORRADORES" }),
     ];
     expect(avisosParaResolverHoy(lista).map((a) => a.clave)).toEqual([
+      "a",
       "b",
       "c",
       "d",
       "e",
-      "f",
     ]);
   });
 });
 
 describe("ParaResolverHoy", () => {
-  it("muestra el estado vacío cuando no hay pendientes", () => {
-    const html = renderToStaticMarkup(
-      ParaResolverHoy({
-        avisos: [aviso({ clave: "a", tipo: "BORRADORES", leido: true })],
-      }),
-    );
+  it("muestra el estado vacío solo cuando no hay avisos vigentes", () => {
+    const html = renderToStaticMarkup(ParaResolverHoy({ avisos: [] }));
     expect(html).toContain("Para resolver hoy");
     expect(html).toContain("Todo al día");
     expect(html).toContain(
       "Su caja está al día. No hay pendientes por resolver hoy.",
     );
     expect(html).toContain("bg-success-soft");
+  });
+
+  it("sigue mostrando un aviso leído mientras el hecho siga vigente", () => {
+    const html = renderToStaticMarkup(
+      ParaResolverHoy({
+        avisos: [
+          aviso({
+            clave: "BORRADORES:1",
+            tipo: "BORRADORES",
+            titulo: "Foto sin confirmar del 26 dic",
+            detalle: "Nada entra a la caja hasta que usted lo confirme.",
+            href: "/ingesta",
+            leido: true,
+          }),
+        ],
+      }),
+    );
+    expect(html).toContain("1 pendiente");
+    expect(html).toContain("Foto sin confirmar del 26 dic");
+    expect(html).not.toContain("Todo al día");
   });
 
   it("lista pendientes con badge, tonos semánticos y acciones", () => {
@@ -111,5 +127,21 @@ describe("ParaResolverHoy", () => {
     expect(html).toContain('href="/cierre"');
     expect(html).toContain('href="/ingesta"');
     expect(html).not.toMatch(/amber-|rose-|orange-/);
+  });
+
+  it("indica cuántos quedan fuera del tope de 5", () => {
+    const lista = Array.from({ length: 7 }, (_, i) =>
+      aviso({
+        clave: `BORRADORES:${i}`,
+        tipo: "BORRADORES",
+        titulo: `Foto ${i}`,
+      }),
+    );
+    const html = renderToStaticMarkup(ParaResolverHoy({ avisos: lista }));
+    expect(html).toContain("7 pendientes");
+    expect(html).toContain("Y 2 pendientes más en la campanita");
+    expect(html).toContain("Foto 0");
+    expect(html).toContain("Foto 4");
+    expect(html).not.toContain("Foto 5");
   });
 });

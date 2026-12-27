@@ -31,7 +31,6 @@ const ACCION_POR_TIPO: Record<TipoAviso, string> = {
   DEUDA_POR_VENCER: "Ver deuda",
 };
 
-/** Tonos semánticos del icono: peligro para lo urgente, pendiente para lo abierto. */
 export function tonoIconoAviso(tipo: TipoAviso): "peligro" | "pendiente" {
   if (tipo === "DESCUADRE" || tipo === "DEUDA_VENCIDA") return "peligro";
   return "pendiente";
@@ -41,18 +40,17 @@ export function etiquetaAccionAviso(tipo: TipoAviso): string {
   return ACCION_POR_TIPO[tipo];
 }
 
-/** Solo avisos activos (sin leer), ordenados como vienen, tope de 5. */
 export function avisosParaResolverHoy(
   avisos: readonly Aviso[],
   limite = LIMITE_LISTA,
 ): Aviso[] {
-  return avisos.filter((a) => !a.leido).slice(0, limite);
+  return avisos.slice(0, limite);
 }
 
 export function ParaResolverHoy({ avisos }: { avisos: readonly Aviso[] }) {
-  const activos = avisos.filter((a) => !a.leido);
-  const pendientes = activos.length;
-  const visibles = activos.slice(0, LIMITE_LISTA);
+  const pendientes = avisos.length;
+  const visibles = avisosParaResolverHoy(avisos);
+  const restantes = Math.max(0, pendientes - visibles.length);
   const alDia = pendientes === 0;
 
   return (
@@ -84,13 +82,21 @@ export function ParaResolverHoy({ avisos }: { avisos: readonly Aviso[] }) {
           </p>
         </div>
       ) : (
-        <ul className="mt-4 list-none divide-y divide-border p-0">
-          {visibles.map((aviso) => (
-            <li key={aviso.clave}>
-              <FilaAviso aviso={aviso} />
-            </li>
-          ))}
-        </ul>
+        <>
+          <ul className="mt-4 list-none divide-y divide-border p-0">
+            {visibles.map((aviso) => (
+              <li key={aviso.clave}>
+                <FilaAviso aviso={aviso} />
+              </li>
+            ))}
+          </ul>
+          {restantes > 0 ? (
+            <p className="mt-3 text-xs text-muted-foreground">
+              Y {restantes} pendiente{restantes === 1 ? "" : "s"} más en la
+              campanita
+            </p>
+          ) : null}
+        </>
       )}
     </section>
   );
