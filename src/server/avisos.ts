@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import type { Role } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { startOfDayUTC } from "@/lib/dates";
@@ -18,7 +19,7 @@ export type AvisosDeTienda = {
   avisos: Aviso[];
 };
 
-export async function avisosDeTienda(
+export const avisosDeTienda = cache(async function avisosDeTienda(
   tiendaId: string,
   userId: string,
   role: Role,
@@ -65,4 +66,4 @@ export async function avisosDeTienda(
   );
 
   return { avisos };
-}
+});

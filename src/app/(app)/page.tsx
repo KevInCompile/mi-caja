@@ -17,24 +17,30 @@ import {
   parseFiltrosComunes,
   periodoComparacion,
 } from "@/lib/search-params";
-import { requireTienda } from "@/lib/auth-guard";
+import { requireSesionVigente, requireTienda } from "@/lib/auth-guard";
 import { saldosInicialesHasta } from "@/lib/saldos";
 import { formatCOP } from "@/lib/format";
 import { PageHeading } from "@/components/page-heading";
 import Link from "next/link";
 import { ArrowRight, CheckCircle2, Sparkles, TriangleAlert } from "lucide-react";
 import { cn } from "cn";
+import { avisosDeTienda } from "@/server/avisos";
 import { BalanceCards, BalanceHero } from "./balance-cards";
 import { GastosPorFormaDePago } from "./dashboard-charts";
 import { UltimosGastos } from "./ultimos-gastos";
 import { MovimientoCaja } from "./movimiento-caja";
+import { ParaResolverHoy } from "./para-resolver-hoy";
 
 type Props = {
   searchParams: Promise<{ desde?: string; hasta?: string; mes?: string }>;
 };
 
 export default async function DashboardPage({ searchParams }: Props) {
-  const { id: tiendaId, diaCorte } = await requireTienda();
+  const [tienda, sesion] = await Promise.all([
+    requireTienda(),
+    requireSesionVigente(),
+  ]);
+  const { id: tiendaId, diaCorte } = tienda;
   // Mismo motor de filtros que las páginas con listas: `?mes=YYYY-MM` gana
   // sobre `desde`/`hasta`, y si no hay nada se usa el mes actual.
   const filtros = await parseFiltrosComunes(searchParams, undefined, diaCorte);
@@ -56,7 +62,7 @@ export default async function DashboardPage({ searchParams }: Props) {
   const hastaConsulta =
     filtros.hasta > ventana.hasta ? filtros.hasta : ventana.hasta;
 
-  const [gastos, retiros, transferencia, cierres, ultimosGastos, fotosAbiertas] =
+  const [gastos, retiros, transferencia, cierres, ultimosGastos, { avisos }] =
     await Promise.all([
       prisma.gasto.findMany({
         where: {
@@ -89,12 +95,7 @@ export default async function DashboardPage({ searchParams }: Props) {
         take: 4,
         include: { proveedor: { select: { nombre: true } } },
       }),
-      prisma.ingestaBorrador.count({
-        where: {
-          tiendaId,
-          estado: { in: ["PENDIENTE", "NECESITA_DATOS", "ERROR"] },
-        },
-      }),
+      avisosDeTienda(sesion.tiendaId, sesion.userId, sesion.rol, diaCorte),
     ]);
 
   const gastosForCalc = gastos.map(toGastoForCalc);
@@ -192,24 +193,7 @@ export default async function DashboardPage({ searchParams }: Props) {
         etiquetaComparacion={etiquetaComparacion}
       />
 
-      {fotosAbiertas > 0 && (
-        <Link
-          href="/ingesta"
-          className="flex items-center justify-between gap-3 rounded-xl border border-pending-border bg-pending-soft px-4 py-3"
-        >
-          <span>
-            <span className="block text-sm font-semibold">
-              {fotosAbiertas === 1
-                ? "Una foto espera su confirmación"
-                : `${fotosAbiertas} fotos esperan su confirmación`}
-            </span>
-            <span className="text-xs text-muted-foreground">
-              Todavía no mueve su caja.
-            </span>
-          </span>
-          <span className="text-sm font-medium text-link">Revisar borrador</span>
-        </Link>
-      )}
+      <ParaResolverHoy avisos={avisos} />
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         <div className="lg:col-span-2">
