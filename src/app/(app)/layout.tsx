@@ -5,7 +5,10 @@ import { requireSesionVigente, requireValidUser } from "@/lib/auth-guard";
 import { logoutAction } from "@/server/actions/auth";
 import { Button } from "@/components/ui/button";
 import { ThemeToggle } from "@/components/theme-toggle";
-import { MobileTabBar } from "@/components/mobile-sidebar";
+import {
+  MobileMenuButton,
+  MobileTabBar,
+} from "@/components/mobile-sidebar";
 import type { NavBadges } from "@/components/sidebar-nav";
 import { PageIdentity, SidebarNav } from "@/components/sidebar-nav";
 import { MonthSelector } from "@/components/filtros/month-selector";
@@ -156,6 +159,14 @@ export default async function AppLayout({
           misma línea, pegada a los botones de la derecha.
         */}
         <div className="z-30 flex flex-wrap items-center gap-x-2 gap-y-2.5 border-b border-border bg-card px-4 py-3 print:hidden sm:flex-nowrap sm:gap-x-3 sm:min-h-[72px] md:sticky md:top-0 md:px-10">
+          <MobileMenuButton
+            isAdmin={isAdmin}
+            nombreTienda={nombreTienda}
+            badges={badges}
+            nombreUsuario={user.nombre}
+            roleLabel={roleLabel}
+            logoutAction={logoutAction}
+          />
           <PageIdentity className="min-w-0 flex-1" />
 
           <div className="flex shrink-0 items-center gap-2 sm:order-last sm:gap-3">
@@ -183,11 +194,7 @@ export default async function AppLayout({
           <p>Montos en pesos colombianos · COP</p>
         </footer>
       </div>
-      <MobileTabBar
-        isAdmin={isAdmin}
-        nombreTienda={nombreTienda}
-        badges={badges}
-      />
+      <MobileTabBar isAdmin={isAdmin} badges={badges} />
     </div>
   );
 }
