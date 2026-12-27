@@ -5,6 +5,15 @@ Todos los cambios notables de este proyecto se documentan en este archivo.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/),
 y este proyecto adhiere a [Semantic Versioning](https://semver.org/lang/es/).
 
+## [1.3.1] - 2026-12-27
+
+### Corregido
+
+- En el menú lateral móvil, «Cerrar sesión» ya no se superpone sobre
+  «Compras» ni otros ítems: el drawer usa altura `dvh`, el nav hace
+  scroll interno (`min-h-0 flex-1 overflow-y-auto`) y el pie queda
+  fijo con `shrink-0` y safe-area inferior.
+
 ## [1.3.0] - 2026-12-27
 
 ### Añadido

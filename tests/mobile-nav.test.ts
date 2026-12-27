@@ -63,6 +63,46 @@ describe("navegación mobile", () => {
     expect(mobile).not.toMatch(/>\s*Menú\s*</);
   });
 
+  it("el drawer móvil hace scroll en el nav y fija el pie de cerrar sesión", () => {
+    const mobile = leer("src/components/mobile-sidebar.tsx");
+    const sheet = mobile.match(
+      /<SheetContent[\s\S]*?<\/SheetContent>/,
+    )?.[0];
+    expect(sheet).toBeTruthy();
+
+    expect(sheet).toMatch(
+      /className="[^"]*\bh-dvh\b[^"]*\bmax-h-dvh\b[^"]*\boverflow-hidden\b/,
+    );
+    expect(sheet).toMatch(/className="[^"]*\bgap-0\b/);
+    expect(sheet).not.toMatch(
+      /<SheetContent[^>]*className="[^"]*\boverflow-y-auto\b/,
+    );
+
+    expect(sheet).toMatch(
+      /<SheetHeader[^>]*className="[^"]*\bshrink-0\b/,
+    );
+    expect(sheet).toMatch(
+      /<SidebarNav[\s\S]*?className="[^"]*\bmin-h-0\b[^"]*\bflex-1\b[^"]*\boverflow-y-auto\b/,
+    );
+
+    const pieContenedor = sheet!.match(
+      /<div className="[^"]*\bshrink-0\b[^"]*\bborder-t\b[^"]*"[^>]*>[\s\S]*?aria-label="Cerrar sesión"/,
+    )?.[0];
+    expect(pieContenedor).toBeTruthy();
+    expect(pieContenedor).toContain("safe-area-inset-bottom");
+  });
+
+  it("el sidebar de escritorio también scrollea el nav sin aplastar el pie", () => {
+    const layout = leer("src/app/(app)/layout.tsx");
+    const aside = layout.match(/<aside[\s\S]*?<\/aside>/)?.[0];
+    expect(aside).toBeTruthy();
+    expect(aside).toContain("md:h-screen");
+    expect(aside).toContain("md:flex");
+    expect(aside).toMatch(
+      /<SidebarNav[\s\S]*?className="[^"]*\bmin-h-0\b[^"]*\bflex-1\b[^"]*\boverflow-y-auto\b/,
+    );
+  });
+
   it("el sidebar ya no colapsa grupos ni oculta ítems", () => {
     const src = leer("src/components/sidebar-nav.tsx");
     expect(src).not.toContain("adminCerrado");

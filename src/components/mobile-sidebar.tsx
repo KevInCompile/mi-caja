@@ -48,9 +48,9 @@ export function MobileMenuButton({
       <Sheet open={open} onOpenChange={setOpen}>
         <SheetContent
           side="left"
-          className="flex w-72 flex-col overflow-y-auto border-r border-sidebar-border bg-sidebar p-0 text-sidebar-foreground [&_[data-slot=sheet-close]]:text-sidebar-muted [&_[data-slot=sheet-close]]:hover:bg-sidebar-hover [&_[data-slot=sheet-close]]:hover:text-sidebar-hover-foreground"
+          className="flex h-dvh max-h-dvh w-72 flex-col gap-0 overflow-hidden border-r border-sidebar-border bg-sidebar p-0 text-sidebar-foreground [&_[data-slot=sheet-close]]:text-sidebar-muted [&_[data-slot=sheet-close]]:hover:bg-sidebar-hover [&_[data-slot=sheet-close]]:hover:text-sidebar-hover-foreground"
         >
-          <SheetHeader className="space-y-0 px-4 py-4 text-left">
+          <SheetHeader className="shrink-0 space-y-0 px-4 py-4 text-left">
             <SheetTitle className="flex items-center gap-3 text-sidebar-foreground">
               <BrandMark />
               <span className="flex min-w-0 flex-col">
@@ -72,9 +72,9 @@ export function MobileMenuButton({
             isAdmin={isAdmin}
             badges={badges}
             onNavigate={() => setOpen(false)}
-            className="min-h-0 flex-1 px-3 pb-6"
+            className="min-h-0 flex-1 overflow-y-auto px-3 pb-6"
           />
-          <div className="mt-auto flex items-center gap-2.5 border-t border-sidebar-border px-5 py-5">
+          <div className="mt-auto flex shrink-0 items-center gap-2.5 border-t border-sidebar-border px-5 pt-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
             <div className="flex size-[34px] shrink-0 items-center justify-center rounded-full border border-sidebar-border bg-sidebar-accent text-xs font-bold text-sidebar-accent-foreground">
               {inicial}
             </div>
