@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { cargarUsuarioVigente } from "@/lib/auth-guard";
+import { AppVersion } from "@/components/app-version";
 import {
   AvisoHoja,
   Folio,
@@ -71,6 +72,7 @@ export default async function LoginPage({ searchParams }: Props) {
           ) : null}
 
           <LoginForm from={destino} />
+          <AppVersion className="mt-6 text-center text-[#6d6458]" />
         </Hoja>
 
         <div className="mt-7 text-center">

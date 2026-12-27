@@ -2,8 +2,13 @@
 // tests. Sin esto, los que necesitan base se saltan silenciosamente y uno cree
 // que corrieron.
 import 'dotenv/config'
+import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vitest/config'
+
+const { version } = JSON.parse(
+  readFileSync(new URL('./package.json', import.meta.url), 'utf8'),
+) as { version: string }
 
 export default defineConfig({
   // El alias "@" lo resuelve Next, no Vitest. Sin esto, cualquier test que
@@ -21,5 +26,9 @@ export default defineConfig({
   test: {
     include: ['tests/**/*.test.ts'],
     environment: 'node',
+    env: {
+      NEXT_PUBLIC_APP_VERSION: version,
+      NEXT_PUBLIC_BUILD_SHA: '',
+    },
   },
 })

@@ -23,6 +23,21 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 - **Multi-tenant**: todo registro operativo lleva `tiendaId`. Toda consulta a Prisma filtra por `tiendaId` (sacalo del `where` y el dato se fuga entre tiendas).
 - **Textos de la interfaz**: español neutro, con **usted**. Sin voseo (`sacá`, `tocá`, `vos`, `mandame`). Ejemplo: "Tome la foto, complete lo que falte y toque Cargar. Nada entra a la caja hasta que usted lo confirme."
 
+## Versionado SemVer
+
+La versión vive en `"version"` de `package.json` (fuente única). `next.config.ts`
+la expone como `NEXT_PUBLIC_APP_VERSION` y el SHA corto de Vercel como
+`NEXT_PUBLIC_BUILD_SHA`. La UI la lee vía `src/lib/version.ts` /
+`<AppVersion />`.
+
+- Cada PR con **cambios funcionales** debe:
+  1. Subir `"version"` en `package.json` (`patch` = fix, `minor` = feature,
+     `major` = breaking).
+  2. Añadir la entrada correspondiente en `CHANGELOG.md` (Keep a Changelog,
+     en español).
+- PRs solo de docs o chore internos **no** tocan la versión ni el changelog,
+  salvo que se pida explícitamente.
+
 ## Comandos frecuentes
 
 ```bash

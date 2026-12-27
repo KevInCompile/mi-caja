@@ -1,4 +1,13 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import type { NextConfig } from "next";
+
+const packageJson = JSON.parse(
+  readFileSync(join(process.cwd(), "package.json"), "utf8"),
+) as { version: string };
+
+const vercelSha = process.env.VERCEL_GIT_COMMIT_SHA ?? "";
+const buildSha = vercelSha ? vercelSha.slice(0, 7).toLowerCase() : "";
 
 /**
  * CSP compatible con Next.js 16 (App Router), Tailwind (estilos inline
@@ -38,6 +47,10 @@ const SECURITY_HEADERS = [
 ];
 
 const nextConfig: NextConfig = {
+  env: {
+    NEXT_PUBLIC_APP_VERSION: packageJson.version,
+    NEXT_PUBLIC_BUILD_SHA: buildSha,
+  },
   poweredByHeader: false,
   experimental: {
     // Habilita forbidden() / unauthorized() helpers

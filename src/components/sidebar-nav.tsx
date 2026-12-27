@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useMemo } from "react";
 import { ChevronRight } from "lucide-react";
+import { AppVersion } from "@/components/app-version";
 import {
   NAV_SECTIONS,
   navItemForPathname,
@@ -65,6 +66,7 @@ export function SidebarNav({
           </div>
         </div>
       ))}
+      <AppVersion tone="sidebar" className="mt-2 px-3.5" />
     </nav>
   );
 }
