@@ -12,24 +12,9 @@ import {
 } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { SidebarNav, type NavBadges } from "@/components/sidebar-nav";
-import { NAV_SECTIONS, rutaActiva } from "@/lib/nav";
+import { NAV_SECTIONS, rutaActiva, tabsMobileFor } from "@/lib/nav";
 import { cn } from "@/lib/utils";
 
-const TABS_ADMIN = [
-  { href: "/", label: "Balance" },
-  { href: "/ingesta", label: "Foto" },
-  { href: "/gastos", label: "Gastos" },
-  { href: "/cierre", label: "Cierre" },
-] as const;
-
-const TABS_CAJERO = [
-  { href: "/ingesta", label: "Foto" },
-  { href: "/gastos", label: "Gastos" },
-  { href: "/cierre", label: "Cierre" },
-  { href: "/transferencia", label: "Transferencia" },
-] as const;
-
-/** Hamburger + sheet lateral con el menú completo (mobile). */
 export function MobileMenuButton({
   isAdmin,
   nombreTienda,
@@ -118,7 +103,7 @@ export function MobileTabBar({
   badges: NavBadges;
 }) {
   const pathname = usePathname();
-  const tabs = isAdmin ? TABS_ADMIN : TABS_CAJERO;
+  const tabs = tabsMobileFor(isAdmin);
   const items = tabs
     .map((tab) => {
       const item = NAV_SECTIONS.flatMap((s) => s.items).find(

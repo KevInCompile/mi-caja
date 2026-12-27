@@ -52,6 +52,29 @@ export type NavSection = {
   items: NavItem[];
 };
 
+export type MobileTab = {
+  href: string;
+  label: string;
+};
+
+export const TABS_ADMIN = [
+  { href: "/", label: "Balance" },
+  { href: "/ingesta", label: "Foto" },
+  { href: "/gastos", label: "Gastos" },
+  { href: "/cierre", label: "Cierre" },
+] as const satisfies readonly MobileTab[];
+
+export const TABS_CAJERO = [
+  { href: "/ingesta", label: "Foto" },
+  { href: "/gastos", label: "Gastos" },
+  { href: "/cierre", label: "Cierre" },
+  { href: "/transferencia", label: "Transferencia" },
+] as const satisfies readonly MobileTab[];
+
+export function tabsMobileFor(isAdmin: boolean): readonly MobileTab[] {
+  return isAdmin ? TABS_ADMIN : TABS_CAJERO;
+}
+
 export const NAV_SECTIONS: NavSection[] = [
   {
     title: "Operación",

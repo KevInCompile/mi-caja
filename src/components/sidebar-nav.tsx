@@ -120,7 +120,7 @@ function SidebarNavLink({
       onClick={onNavigate}
       aria-current={active ? "page" : undefined}
       className={cn(
-        "group flex min-h-10 items-center gap-3 rounded-[7px] px-[13px] text-[13px] font-medium transition-colors md:min-h-11",
+        "group flex min-h-11 items-center gap-3 rounded-[7px] px-[13px] text-[13px] font-medium transition-colors",
         active
           ? "bg-sidebar-accent font-semibold text-sidebar-accent-foreground"
           : "text-sidebar-muted hover:bg-sidebar-hover hover:text-sidebar-hover-foreground",
