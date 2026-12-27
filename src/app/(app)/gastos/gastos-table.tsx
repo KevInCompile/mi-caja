@@ -12,12 +12,14 @@ import {
   type GastoState,
 } from "@/server/actions/gastos";
 import { ConfirmDialog } from "@/components/confirm-dialog";
+import { DetailSheet } from "@/components/detail-sheet";
 import { ResponsiveTable } from "@/components/responsive-table";
 import {
   ETIQUETA_PAGADO_CON,
   StatusBadge,
   tonoDePagadoCon,
 } from "@/components/status-badge";
+import { detallePorId } from "@/lib/row-interaction";
 import { cn } from "@/lib/utils";
 import { AnotadoPor } from "@/components/anotado-por";
 
@@ -192,115 +194,173 @@ function AcordeonPorDia({
   );
 }
 
-/**
- * Filas de los gastos de un día.
- *
- * Reusa `ResponsiveTable` para que en mobile se vean como tarjetas igual que
- * antes, y para no tener dos tablas distintas que mantener.
- */
 function TablaGastos({ items }: { items: GastoView[] }) {
+  const [detalleId, setDetalleId] = useState<string | null>(null);
+  const detalle = detallePorId(items, detalleId);
+
   return (
-    <ResponsiveTable
-      rows={items}
-      rowKey={(g) => g.id}
-      emptyMessage=""
-      columns={[
-        {
-          // La maqueta junta las dos cosas en una columna: arriba en que se
-          // gasto y debajo a quien se le compro. Antes el concepto vivia en
-          // una columna "Nota" al final, lejos de lo que describe.
-          key: "concepto",
-          header: "Concepto / proveedor",
-          cell: (g) => (
-            <span className="block min-w-0">
-              <span className="block truncate font-medium">
-                {g.nota?.trim() || g.proveedor}
-              </span>
-              {g.nota?.trim() ? (
-                <span className="block truncate text-xs text-muted-foreground">
-                  {g.proveedor}
+    <>
+      <ResponsiveTable
+        rows={items}
+        rowKey={(g) => g.id}
+        emptyMessage=""
+        onRowClick={(g) => setDetalleId(g.id)}
+        rowLabel={(g) => `Ver gasto de ${g.proveedor}`}
+        columns={[
+          {
+            key: "concepto",
+            header: "Concepto / proveedor",
+            cell: (g) => (
+              <span className="block min-w-0">
+                <span className="block truncate font-medium">
+                  {g.nota?.trim() || g.proveedor}
                 </span>
-              ) : null}
-            </span>
-          ),
-        },
-        {
-          key: "tipo",
-          header: "Forma de pago",
-          cell: (g) => <BadgePagadoCon pagadoCon={g.pagadoCon} />,
-        },
-        {
-          key: "valor",
-          header: "Monto",
-          align: "right",
-          cell: (g) => (
-            <span className="font-numeric tabular-nums font-semibold">
-              {formatCOP(g.valor)}
-            </span>
-          ),
-        },
-        {
-          key: "anotado",
-          header: "Anotó",
-          cell: (g) => <AnotadoPor nombre={g.anotadoPor} />,
-        },
-        {
-          key: "acciones",
-          header: "",
-          align: "right",
-          cell: (g) => (
-            <DeleteGastoButton id={g.id} proveedor={g.proveedor} valor={g.valor} />
-          ),
-        },
-      ]}
-      fields={[
-        {
-          key: "proveedor",
-          label: "Proveedor",
-          render: (g) => (
-            <div>
-              <div className="font-medium">{g.proveedor}</div>
-              {g.nota && (
-                <div className="text-xs text-muted-foreground">{g.nota}</div>
-              )}
-            </div>
-          ),
-        },
-        {
-          key: "tipo",
-          label: "Tipo",
-          render: (g) => <BadgePagadoCon pagadoCon={g.pagadoCon} />,
-        },
-        {
-          key: "anotado",
-          label: "Anotó",
-          render: (g) => <AnotadoPor nombre={g.anotadoPor} />,
-        },
-        {
-          key: "valor",
-          label: "Valor",
-          render: (g) => (
-            <span className="font-numeric tabular-nums font-semibold">
-              {formatCOP(g.valor)}
-            </span>
-          ),
-          fullWidth: true,
-        },
-        {
-          key: "acciones",
-          label: "",
-          render: (g) => (
-            <div className="flex justify-end">
+                {g.nota?.trim() ? (
+                  <span className="block truncate text-xs text-muted-foreground">
+                    {g.proveedor}
+                  </span>
+                ) : null}
+              </span>
+            ),
+          },
+          {
+            key: "tipo",
+            header: "Forma de pago",
+            cell: (g) => <BadgePagadoCon pagadoCon={g.pagadoCon} />,
+          },
+          {
+            key: "valor",
+            header: "Monto",
+            align: "right",
+            cell: (g) => (
+              <span className="font-numeric tabular-nums font-semibold">
+                {formatCOP(g.valor)}
+              </span>
+            ),
+          },
+          {
+            key: "anotado",
+            header: "Anotó",
+            cell: (g) => <AnotadoPor nombre={g.anotadoPor} />,
+          },
+          {
+            key: "acciones",
+            header: "",
+            align: "right",
+            cell: (g) => (
               <DeleteGastoButton
                 id={g.id}
                 proveedor={g.proveedor}
                 valor={g.valor}
               />
-            </div>
-          ),
-        },
-      ]}
-    />
+            ),
+          },
+        ]}
+        fields={[
+          {
+            key: "proveedor",
+            label: "Proveedor",
+            render: (g) => (
+              <div>
+                <div className="font-medium">{g.proveedor}</div>
+                {g.nota && (
+                  <div className="text-xs text-muted-foreground">{g.nota}</div>
+                )}
+              </div>
+            ),
+          },
+          {
+            key: "tipo",
+            label: "Tipo",
+            render: (g) => <BadgePagadoCon pagadoCon={g.pagadoCon} />,
+          },
+          {
+            key: "anotado",
+            label: "Anotó",
+            render: (g) => <AnotadoPor nombre={g.anotadoPor} />,
+          },
+          {
+            key: "valor",
+            label: "Valor",
+            render: (g) => (
+              <span className="font-numeric tabular-nums font-semibold">
+                {formatCOP(g.valor)}
+              </span>
+            ),
+            fullWidth: true,
+          },
+          {
+            key: "acciones",
+            label: "",
+            render: (g) => (
+              <div className="flex justify-end">
+                <DeleteGastoButton
+                  id={g.id}
+                  proveedor={g.proveedor}
+                  valor={g.valor}
+                />
+              </div>
+            ),
+          },
+        ]}
+      />
+      <DetailSheet
+        open={detalle != null}
+        onOpenChange={(open) => {
+          if (!open) setDetalleId(null);
+        }}
+        title={detalle?.proveedor ?? ""}
+        description={
+          detalle
+            ? `${diaSemana(new Date(`${detalle.fecha.slice(0, 10)}T00:00:00.000Z`))} · ${formatShortDate(new Date(`${detalle.fecha.slice(0, 10)}T00:00:00.000Z`))}`
+            : undefined
+        }
+        badge={
+          detalle ? (
+            <BadgePagadoCon pagadoCon={detalle.pagadoCon} />
+          ) : undefined
+        }
+        monto={detalle ? formatCOP(detalle.valor) : undefined}
+        fields={
+          detalle
+            ? [
+                {
+                  label: "Proveedor",
+                  value: detalle.proveedor,
+                },
+                {
+                  label: "Forma de pago",
+                  value: (
+                    <BadgePagadoCon pagadoCon={detalle.pagadoCon} />
+                  ),
+                },
+                {
+                  label: "Anotó",
+                  value: <AnotadoPor nombre={detalle.anotadoPor} />,
+                },
+                {
+                  label: "Fecha",
+                  value: formatShortDate(
+                    new Date(
+                      `${detalle.fecha.slice(0, 10)}T00:00:00.000Z`,
+                    ),
+                  ),
+                },
+              ]
+            : []
+        }
+        nota={detalle?.nota}
+        actions={
+          detalle ? (
+            <DeleteGastoButton
+              id={detalle.id}
+              proveedor={detalle.proveedor}
+              valor={detalle.valor}
+            />
+          ) : null
+        }
+      />
+    </>
   );
 }
 

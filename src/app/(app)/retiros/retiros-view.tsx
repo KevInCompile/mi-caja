@@ -110,7 +110,7 @@ export function RetirosView({
         title="Retiros"
         kicker="Lo que sale de la caja"
         icon={Wallet}
-        iconClassName="text-rose-600 dark:text-rose-400"
+        iconClassName="text-danger"
         subtitle={
           <>
             {resumen.cantidad} retiros · Total{" "}
@@ -136,7 +136,7 @@ export function RetirosView({
               side="right"
               className="w-full sm:max-w-xl p-0 gap-0"
             >
-              <SheetHeader className="px-6 py-4 border-b bg-rose-50/50 dark:bg-rose-950/20">
+              <SheetHeader className="px-6 py-4 border-b bg-muted/40">
                 <SheetTitle>Nuevo retiro</SheetTitle>
                 <SheetDescription>
                   Plata que sale del negocio y no es compra.
@@ -237,7 +237,7 @@ export function RetirosView({
           type="button"
           onClick={() => setOpen(true)}
           aria-label="Nuevo retiro"
-          className="size-14 rounded-full shadow-lg bg-rose-600 hover:bg-rose-700 text-white inline-flex items-center justify-center min-h-11 min-w-11"
+          className="size-14 rounded-full shadow-lg bg-primary hover:bg-primary-hover text-primary-foreground inline-flex items-center justify-center min-h-11 min-w-11"
         >
           <Plus className="size-6" />
         </button>

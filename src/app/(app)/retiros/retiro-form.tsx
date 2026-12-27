@@ -192,12 +192,12 @@ export function RetiroForm({
       </div>
 
       {valorNum > 0 && (
-        <div className="rounded-md border border-rose-200 bg-rose-50/60 dark:border-rose-800 dark:bg-rose-950/30 p-3 text-xs space-y-1">
-          <div className="flex items-center gap-1.5 text-rose-700 dark:text-rose-400 font-medium">
+        <div className="rounded-md border border-danger-border bg-danger-soft p-3 text-xs space-y-1">
+          <div className="flex items-center gap-1.5 text-danger font-medium">
             <AlertCircle className="size-3.5" />
             Impacto en el acumulado
           </div>
-          <p className="text-rose-700/90 dark:text-rose-400/90">
+          <p className="text-danger">
             Al guardar este retiro se descontarán{" "}
             <strong>{formatCOP(valorNum)}</strong> del total de{" "}
             <strong>

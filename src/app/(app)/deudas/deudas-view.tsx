@@ -65,7 +65,7 @@ export function DeudasView({
             Anotar deuda
           </SheetTrigger>
           <SheetContent side="right" className="w-full sm:max-w-xl p-0 gap-0">
-            <SheetHeader className="px-6 py-4 border-b bg-amber-50/50 dark:bg-amber-950/20">
+            <SheetHeader className="px-6 py-4 border-b bg-muted/40">
               <SheetTitle>Anotar deuda</SheetTitle>
               <SheetDescription>
                 Registre la plata que tomó prestada y que todavía debe
@@ -119,7 +119,7 @@ export function DeudasView({
           type="button"
           onClick={() => setOpen(true)}
           size="icon"
-          className="size-14 rounded-full shadow-lg bg-amber-600 hover:bg-amber-700 text-white"
+          className="size-14 rounded-full shadow-lg bg-primary hover:bg-primary-hover text-primary-foreground"
           aria-label="Anotar deuda"
         >
           <Plus className="size-6" />

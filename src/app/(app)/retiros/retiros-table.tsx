@@ -13,6 +13,7 @@ import {
   type RetiroState,
 } from "@/server/actions/retiros";
 import { ConfirmDialog } from "@/components/confirm-dialog";
+import { DetailSheet } from "@/components/detail-sheet";
 import { ResponsiveTable } from "@/components/responsive-table";
 import { AnotadoPor } from "@/components/anotado-por";
 import {
@@ -22,6 +23,7 @@ import {
   tonoDeSaleDe,
   tonoDeTipoRetiro,
 } from "@/components/status-badge";
+import { detallePorId } from "@/lib/row-interaction";
 
 type RetiroView = {
   id: string;
@@ -53,6 +55,62 @@ function BadgeSaleDe({ saleDe }: { saleDe: RetiroView["saleDe"] }) {
   );
 }
 
+function DetalleRetiroSheet({
+  detalle,
+  onOpenChange,
+}: {
+  detalle: RetiroView | null;
+  onOpenChange: (open: boolean) => void;
+}) {
+  return (
+    <DetailSheet
+      open={detalle != null}
+      onOpenChange={onOpenChange}
+      title={detalle?.concepto ?? ""}
+      description={
+        detalle
+          ? `${diaSemana(new Date(detalle.fecha))} · ${formatShortDate(new Date(detalle.fecha))}`
+          : undefined
+      }
+      badge={detalle ? <BadgeTipo tipo={detalle.tipo} /> : undefined}
+      monto={detalle ? formatCOP(detalle.valor) : undefined}
+      fields={
+        detalle
+          ? [
+              {
+                label: "Tipo",
+                value: <BadgeTipo tipo={detalle.tipo} />,
+              },
+              {
+                label: "Sale de",
+                value: <BadgeSaleDe saleDe={detalle.saleDe} />,
+              },
+              {
+                label: "Anotó",
+                value: <AnotadoPor nombre={detalle.anotadoPor} />,
+              },
+              {
+                label: "Fecha",
+                value: formatShortDate(new Date(detalle.fecha)),
+              },
+            ]
+          : []
+      }
+      nota={detalle?.nota}
+      actions={
+        detalle ? (
+          <DeleteRetiroButton
+            id={detalle.id}
+            tipo={etiquetaTipo(detalle.tipo)}
+            concepto={detalle.concepto}
+            valor={detalle.valor}
+          />
+        ) : null
+      }
+    />
+  );
+}
+
 export function RetirosTable({
   retiros,
   agruparPorMes = false,
@@ -60,148 +118,158 @@ export function RetirosTable({
   retiros: RetiroView[];
   agruparPorMes?: boolean;
 }) {
+  const [detalleId, setDetalleId] = useState<string | null>(null);
+  const detalle = detallePorId(retiros, detalleId);
+
   if (!agruparPorMes) {
     return (
-      <ResponsiveTable
-        rows={retiros}
-        rowKey={(r) => r.id}
-        emptyMessage="No hay retiros en este periodo."
-        columns={[
-          {
-          key: "fecha",
-          header: "Fecha",
-          cell: (r) => (
-            <div>
-              <div className="text-sm">{diaSemana(new Date(r.fecha))}</div>
-              <div className="text-xs text-muted-foreground">
-                {formatShortDate(new Date(r.fecha))}
-              </div>
-            </div>
-          ),
-        },
-        {
-          key: "tipo",
-          header: "Tipo",
-          cell: (r) => <BadgeTipo tipo={r.tipo} />,
-        },
-        {
-          key: "concepto",
-          header: "Motivo",
-          cell: (r) => (
-            <div>
-              <div className="font-medium">{r.concepto}</div>
-              {r.nota && (
-                <div className="text-xs text-muted-foreground">{r.nota}</div>
-              )}
-            </div>
-          ),
-        },
-        {
-          key: "saleDe",
-          header: "Sale de",
-          cell: (r) => <BadgeSaleDe saleDe={r.saleDe} />,
-        },
-        {
-          key: "anotado",
-          header: "Anotó",
-          cell: (r) => <AnotadoPor nombre={r.anotadoPor} />,
-        },
-        {
-          key: "valor",
-          header: "Valor",
-          align: "right",
-          cell: (r) => (
-            <span className="font-numeric tabular-nums font-semibold">
-              {formatCOP(r.valor)}
-            </span>
-          ),
-        },
-        {
-          key: "actions",
-          header: "",
-          align: "right",
-          cell: (r) => (
-            <DeleteRetiroButton
-              id={r.id}
-              tipo={etiquetaTipo(r.tipo)}
-              concepto={r.concepto}
-              valor={r.valor}
-            />
-          ),
-        },
-      ]}
-      fields={[
-        {
-          key: "fecha",
-          label: "Fecha",
-          render: (r) => (
-            <div className="text-right">
-              <div>{diaSemana(new Date(r.fecha))}</div>
-              <div className="text-xs text-muted-foreground">
-                {formatShortDate(new Date(r.fecha))}
-              </div>
-            </div>
-          ),
-        },
-        {
-          key: "tipo",
-          label: "Tipo",
-          render: (r) => <BadgeTipo tipo={r.tipo} />,
-        },
-        {
-          key: "concepto",
-          label: "Motivo",
-          render: (r) => (
-            <div className="text-right">
-              <div className="font-medium">{r.concepto}</div>
-              {r.nota && (
-                <div className="text-xs text-muted-foreground">{r.nota}</div>
-              )}
-            </div>
-          ),
-        },
-        {
-          key: "saleDe",
-          label: "Sale de",
-          render: (r) => <BadgeSaleDe saleDe={r.saleDe} />,
-        },
-        {
-          key: "anotado",
-          label: "Anotó",
-          render: (r) => <AnotadoPor nombre={r.anotadoPor} />,
-        },
-        {
-          key: "valor",
-          label: "Valor",
-          render: (r) => (
-            <span className="font-numeric tabular-nums font-semibold">
-              {formatCOP(r.valor)}
-            </span>
-          ),
-          fullWidth: true,
-        },
-        {
-          key: "actions",
-          label: "",
-          render: (r) => (
-            <div className="flex justify-end">
-              <DeleteRetiroButton
-                id={r.id}
-                tipo={etiquetaTipo(r.tipo)}
-                concepto={r.concepto}
-                valor={r.valor}
-              />
-            </div>
-          ),
-        },
-      ]}
-    />
-  );
-}
+      <>
+        <ResponsiveTable
+          rows={retiros}
+          rowKey={(r) => r.id}
+          emptyMessage="No hay retiros en este periodo."
+          onRowClick={(r) => setDetalleId(r.id)}
+          rowLabel={(r) => `Ver retiro ${r.concepto}`}
+          columns={[
+            {
+              key: "fecha",
+              header: "Fecha",
+              cell: (r) => (
+                <div>
+                  <div className="text-sm">{diaSemana(new Date(r.fecha))}</div>
+                  <div className="text-xs text-muted-foreground">
+                    {formatShortDate(new Date(r.fecha))}
+                  </div>
+                </div>
+              ),
+            },
+            {
+              key: "tipo",
+              header: "Tipo",
+              cell: (r) => <BadgeTipo tipo={r.tipo} />,
+            },
+            {
+              key: "concepto",
+              header: "Motivo",
+              cell: (r) => (
+                <div>
+                  <div className="font-medium">{r.concepto}</div>
+                  {r.nota && (
+                    <div className="text-xs text-muted-foreground">{r.nota}</div>
+                  )}
+                </div>
+              ),
+            },
+            {
+              key: "saleDe",
+              header: "Sale de",
+              cell: (r) => <BadgeSaleDe saleDe={r.saleDe} />,
+            },
+            {
+              key: "anotado",
+              header: "Anotó",
+              cell: (r) => <AnotadoPor nombre={r.anotadoPor} />,
+            },
+            {
+              key: "valor",
+              header: "Valor",
+              align: "right",
+              cell: (r) => (
+                <span className="font-numeric tabular-nums font-semibold">
+                  {formatCOP(r.valor)}
+                </span>
+              ),
+            },
+            {
+              key: "actions",
+              header: "",
+              align: "right",
+              cell: (r) => (
+                <DeleteRetiroButton
+                  id={r.id}
+                  tipo={etiquetaTipo(r.tipo)}
+                  concepto={r.concepto}
+                  valor={r.valor}
+                />
+              ),
+            },
+          ]}
+          fields={[
+            {
+              key: "fecha",
+              label: "Fecha",
+              render: (r) => (
+                <div className="text-right">
+                  <div>{diaSemana(new Date(r.fecha))}</div>
+                  <div className="text-xs text-muted-foreground">
+                    {formatShortDate(new Date(r.fecha))}
+                  </div>
+                </div>
+              ),
+            },
+            {
+              key: "tipo",
+              label: "Tipo",
+              render: (r) => <BadgeTipo tipo={r.tipo} />,
+            },
+            {
+              key: "concepto",
+              label: "Motivo",
+              render: (r) => (
+                <div className="text-right">
+                  <div className="font-medium">{r.concepto}</div>
+                  {r.nota && (
+                    <div className="text-xs text-muted-foreground">{r.nota}</div>
+                  )}
+                </div>
+              ),
+            },
+            {
+              key: "saleDe",
+              label: "Sale de",
+              render: (r) => <BadgeSaleDe saleDe={r.saleDe} />,
+            },
+            {
+              key: "anotado",
+              label: "Anotó",
+              render: (r) => <AnotadoPor nombre={r.anotadoPor} />,
+            },
+            {
+              key: "valor",
+              label: "Valor",
+              render: (r) => (
+                <span className="font-numeric tabular-nums font-semibold">
+                  {formatCOP(r.valor)}
+                </span>
+              ),
+              fullWidth: true,
+            },
+            {
+              key: "actions",
+              label: "",
+              render: (r) => (
+                <div className="flex justify-end">
+                  <DeleteRetiroButton
+                    id={r.id}
+                    tipo={etiquetaTipo(r.tipo)}
+                    concepto={r.concepto}
+                    valor={r.valor}
+                  />
+                </div>
+              ),
+            },
+          ]}
+        />
+        <DetalleRetiroSheet
+          detalle={detalle}
+          onOpenChange={(open) => {
+            if (!open) setDetalleId(null);
+          }}
+        />
+      </>
+    );
+  }
 
-  // ---------------------------------------------------------------------
-  // Modo agrupado: un bloque por mes con subtotal.
-  // ---------------------------------------------------------------------
   type Grupo = { key: string; label: string; items: RetiroView[] };
   const MESES_LARGO = [
     "Enero",
@@ -246,104 +314,116 @@ export function RetirosTable({
   }
 
   return (
-    <div className="space-y-6">
-      {grupos.map((grupo) => {
-        const subtotal = grupo.items.reduce((s, r) => s + r.valor, 0);
-        return (
-          <section key={grupo.key} className="space-y-2">
-            <header className="flex items-baseline justify-between gap-3 rounded-md bg-muted/40 px-3 py-2">
-              <h3 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-                {grupo.label}
-              </h3>
-              <span className="text-sm font-semibold font-numeric tabular-nums">
-                {subtotal.toLocaleString("es-CO", {
-                  style: "currency",
-                  currency: "COP",
-                  maximumFractionDigits: 0,
-                })}
-              </span>
-            </header>
-            <ResponsiveTable
-              rows={grupo.items}
-              rowKey={(r) => r.id}
-              emptyMessage=""
-              columns={[
-                {
-                  key: "fecha",
-                  header: "Fecha",
-                  cell: (r) => (
-                    <div className="text-sm">
-                      <div className="font-medium">
-                        {formatShortDate(
-                          new Date(
-                            typeof r.fecha === "string"
-                              ? r.fecha
-                              : new Date(r.fecha),
-                          ),
-                        )}
+    <>
+      <div className="space-y-6">
+        {grupos.map((grupo) => {
+          const subtotal = grupo.items.reduce((s, r) => s + r.valor, 0);
+          return (
+            <section key={grupo.key} className="space-y-2">
+              <header className="flex items-baseline justify-between gap-3 rounded-md bg-muted/40 px-3 py-2">
+                <h3 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
+                  {grupo.label}
+                </h3>
+                <span className="text-sm font-semibold font-numeric tabular-nums">
+                  {subtotal.toLocaleString("es-CO", {
+                    style: "currency",
+                    currency: "COP",
+                    maximumFractionDigits: 0,
+                  })}
+                </span>
+              </header>
+              <ResponsiveTable
+                rows={grupo.items}
+                rowKey={(r) => r.id}
+                emptyMessage=""
+                onRowClick={(r) => setDetalleId(r.id)}
+                rowLabel={(r) => `Ver retiro ${r.concepto}`}
+                columns={[
+                  {
+                    key: "fecha",
+                    header: "Fecha",
+                    cell: (r) => (
+                      <div className="text-sm">
+                        <div className="font-medium">
+                          {formatShortDate(
+                            new Date(
+                              typeof r.fecha === "string"
+                                ? r.fecha
+                                : new Date(r.fecha),
+                            ),
+                          )}
+                        </div>
+                        <div className="text-xs text-muted-foreground">
+                          {diaSemana(
+                            new Date(
+                              typeof r.fecha === "string"
+                                ? r.fecha
+                                : new Date(r.fecha),
+                            ),
+                          )}
+                        </div>
                       </div>
-                      <div className="text-xs text-muted-foreground">
-                        {diaSemana(
-                          new Date(
-                            typeof r.fecha === "string"
-                              ? r.fecha
-                              : new Date(r.fecha),
-                          ),
-                        )}
-                      </div>
-                    </div>
-                  ),
-                },
-                {
-                  key: "tipo",
-                  header: "Tipo",
-                  cell: (r) => <BadgeTipo tipo={r.tipo} />,
-                },
-                {
-                  key: "concepto",
-                  header: "Concepto",
-                  cell: (r) => <span className="font-medium">{r.concepto}</span>,
-                },
-                {
-                  key: "saleDe",
-                  header: "Sale de",
-                  hideOnMobile: true,
-                  cell: (r) => <BadgeSaleDe saleDe={r.saleDe} />,
-                },
-                {
-                  key: "anotado",
-                  header: "Anotó",
-                  cell: (r) => <AnotadoPor nombre={r.anotadoPor} />,
-                },
-                {
-                  key: "valor",
-                  header: "Valor",
-                  align: "right",
-                  cell: (r) => (
-                    <span className="font-medium font-numeric tabular-nums">
-                      {formatCOP(r.valor)}
-                    </span>
-                  ),
-                },
-                {
-                  key: "acciones",
-                  header: "",
-                  align: "right",
-                  cell: (r) => (
-                    <DeleteRetiroButton
-                      id={r.id}
-                      tipo={etiquetaTipo(r.tipo)}
-                      concepto={r.concepto}
-                      valor={r.valor}
-                    />
-                  ),
-                },
-              ]}
-            />
-          </section>
-        );
-      })}
-    </div>
+                    ),
+                  },
+                  {
+                    key: "tipo",
+                    header: "Tipo",
+                    cell: (r) => <BadgeTipo tipo={r.tipo} />,
+                  },
+                  {
+                    key: "concepto",
+                    header: "Concepto",
+                    cell: (r) => (
+                      <span className="font-medium">{r.concepto}</span>
+                    ),
+                  },
+                  {
+                    key: "saleDe",
+                    header: "Sale de",
+                    hideOnMobile: true,
+                    cell: (r) => <BadgeSaleDe saleDe={r.saleDe} />,
+                  },
+                  {
+                    key: "anotado",
+                    header: "Anotó",
+                    cell: (r) => <AnotadoPor nombre={r.anotadoPor} />,
+                  },
+                  {
+                    key: "valor",
+                    header: "Valor",
+                    align: "right",
+                    cell: (r) => (
+                      <span className="font-medium font-numeric tabular-nums">
+                        {formatCOP(r.valor)}
+                      </span>
+                    ),
+                  },
+                  {
+                    key: "acciones",
+                    header: "",
+                    align: "right",
+                    cell: (r) => (
+                      <DeleteRetiroButton
+                        id={r.id}
+                        tipo={etiquetaTipo(r.tipo)}
+                        concepto={r.concepto}
+                        valor={r.valor}
+                      />
+                    ),
+                  },
+                ]}
+              />
+            </section>
+          );
+        })}
+      </div>
+      <DetalleRetiroSheet
+        detalle={detalle}
+        onOpenChange={(open) => {
+          if (!open) setDetalleId(null);
+        }}
+      />
+    </>
   );
 }
 
