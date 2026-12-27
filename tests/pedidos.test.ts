@@ -1,7 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  etiquetaEstadoPedido,
+  esEstadoPedidoAlternable,
+  esPedidoPendiente,
   esPedidoRecibido,
+  etiquetaEstadoPedido,
   filtraPedidos,
   siguienteEstadoPedido,
   validaPedido,
@@ -48,16 +50,64 @@ describe("validaPedido", () => {
     expect(r.data.valor).toBe(0);
   });
 
-  it("rechaza proveedor vacío", () => {
-    const r = validaPedido({
+  it("rechaza decimales y texto en valor (parseMoneyString)", () => {
+    const decimal = validaPedido({
+      proveedorId: "prov-1",
+      dia: "15/09",
+      valor: "12.5",
+      nota: "Algo",
+    });
+    expect(decimal.ok).toBe(false);
+    if (!decimal.ok) expect(decimal.campo).toBe("valor");
+
+    const texto = validaPedido({
+      proveedorId: "prov-1",
+      dia: "15/09",
+      valor: "abc",
+      nota: "Algo",
+    });
+    expect(texto.ok).toBe(false);
+    if (!texto.ok) expect(texto.campo).toBe("valor");
+  });
+
+  it("rechaza proveedor vacío o demasiado largo", () => {
+    const vacio = validaPedido({
       proveedorId: "  ",
       dia: "15/09",
       valor: "0",
       nota: "Algo",
     });
-    expect(r.ok).toBe(false);
-    if (r.ok) return;
-    expect(r.campo).toBe("proveedorId");
+    expect(vacio.ok).toBe(false);
+    if (!vacio.ok) expect(vacio.campo).toBe("proveedorId");
+
+    const largo = validaPedido({
+      proveedorId: "p".repeat(65),
+      dia: "15/09",
+      valor: "0",
+      nota: "Algo",
+    });
+    expect(largo.ok).toBe(false);
+    if (!largo.ok) expect(largo.campo).toBe("proveedorId");
+  });
+
+  it("rechaza \\u0000 en campos de texto", () => {
+    const dia = validaPedido({
+      proveedorId: "prov-1",
+      dia: "15/09\u0000",
+      valor: "0",
+      nota: "Algo",
+    });
+    expect(dia.ok).toBe(false);
+    if (!dia.ok) expect(dia.campo).toBe("dia");
+
+    const nota = validaPedido({
+      proveedorId: "prov-1",
+      dia: "15/09",
+      valor: "0",
+      nota: "Algo\u0000",
+    });
+    expect(nota.ok).toBe(false);
+    if (!nota.ok) expect(nota.campo).toBe("nota");
   });
 
   it("rechaza día vacío", () => {
@@ -72,28 +122,24 @@ describe("validaPedido", () => {
     expect(r.campo).toBe("dia");
   });
 
-  it("rechaza nota vacía o solo espacios", () => {
-    const r = validaPedido({
+  it("rechaza nota vacía o de más de 500 caracteres", () => {
+    const vacia = validaPedido({
       proveedorId: "prov-1",
       dia: "15/09",
       valor: "0",
       nota: "   ",
     });
-    expect(r.ok).toBe(false);
-    if (r.ok) return;
-    expect(r.campo).toBe("nota");
-  });
+    expect(vacia.ok).toBe(false);
+    if (!vacia.ok) expect(vacia.campo).toBe("nota");
 
-  it("rechaza nota de más de 500 caracteres", () => {
-    const r = validaPedido({
+    const larga = validaPedido({
       proveedorId: "prov-1",
       dia: "15/09",
       valor: "0",
       nota: "x".repeat(501),
     });
-    expect(r.ok).toBe(false);
-    if (r.ok) return;
-    expect(r.campo).toBe("nota");
+    expect(larga.ok).toBe(false);
+    if (!larga.ok) expect(larga.campo).toBe("nota");
   });
 
   it("rechaza valor negativo", () => {
@@ -110,18 +156,39 @@ describe("validaPedido", () => {
 });
 
 describe("estado de pedido", () => {
-  it("detecta recibido con variantes", () => {
+  it("clasifica pendientes alternables (null, vacío, Pendiente, Pedido)", () => {
+    expect(esPedidoPendiente(null)).toBe(true);
+    expect(esPedidoPendiente("")).toBe(true);
+    expect(esPedidoPendiente("Pendiente")).toBe(true);
+    expect(esPedidoPendiente("Pedido")).toBe(true);
+    expect(esPedidoPendiente("Cancelado")).toBe(false);
+    expect(esPedidoPendiente("Recibido")).toBe(false);
+  });
+
+  it("clasifica Recibido y estados libres", () => {
     expect(esPedidoRecibido("Recibido")).toBe(true);
     expect(esPedidoRecibido("recibido")).toBe(true);
     expect(esPedidoRecibido("Pendiente")).toBe(false);
-    expect(esPedidoRecibido(null)).toBe(false);
+    expect(esPedidoRecibido("Cancelado")).toBe(false);
+    expect(esEstadoPedidoAlternable("Cancelado")).toBe(false);
+    expect(esEstadoPedidoAlternable("Pedido")).toBe(true);
   });
 
-  it("alterna Pendiente ↔ Recibido", () => {
-    expect(siguienteEstadoPedido("Pendiente")).toBe("Recibido");
-    expect(siguienteEstadoPedido("Recibido")).toBe("Pendiente");
-    expect(siguienteEstadoPedido(null)).toBe("Recibido");
+  it("etiqueta Pendiente/Pedido/Recibido y conserva Cancelado", () => {
     expect(etiquetaEstadoPedido(null)).toBe("Pendiente");
+    expect(etiquetaEstadoPedido("")).toBe("Pendiente");
+    expect(etiquetaEstadoPedido("Pendiente")).toBe("Pendiente");
+    expect(etiquetaEstadoPedido("Pedido")).toBe("Pedido");
+    expect(etiquetaEstadoPedido("Recibido")).toBe("Recibido");
+    expect(etiquetaEstadoPedido("Cancelado")).toBe("Cancelado");
+  });
+
+  it("alterna solo estados conocidos", () => {
+    expect(siguienteEstadoPedido("Pendiente")).toBe("Recibido");
+    expect(siguienteEstadoPedido("Pedido")).toBe("Recibido");
+    expect(siguienteEstadoPedido(null)).toBe("Recibido");
+    expect(siguienteEstadoPedido("Recibido")).toBe("Pendiente");
+    expect(siguienteEstadoPedido("Cancelado")).toBeNull();
   });
 });
 
@@ -142,6 +209,18 @@ describe("filtraPedidos", () => {
       nota: "aceite",
       estado: null,
     }),
+    pedido({
+      id: "4",
+      proveedor: "Norte",
+      nota: "cancelado",
+      estado: "Cancelado",
+    }),
+    pedido({
+      id: "5",
+      proveedor: "Norte",
+      nota: "en curso",
+      estado: "Pedido",
+    }),
   ];
 
   it("filtra por texto en proveedor o nota", () => {
@@ -152,13 +231,16 @@ describe("filtraPedidos", () => {
     ]);
   });
 
-  it("filtra por estado", () => {
+  it("filtra pendientes sin incluir Cancelado; Pedido sí cuenta", () => {
+    expect(
+      filtraPedidos(lista, { estado: "pendiente" }).map((p) => p.id),
+    ).toEqual(["1", "3", "5"]);
     expect(filtraPedidos(lista, { estado: "recibido" }).map((p) => p.id)).toEqual([
       "2",
     ]);
-    expect(
-      filtraPedidos(lista, { estado: "pendiente" }).map((p) => p.id),
-    ).toEqual(["1", "3"]);
+    expect(filtraPedidos(lista, { estado: "todos" }).map((p) => p.id)).toContain(
+      "4",
+    );
   });
 
   it("filtra por proveedor", () => {
@@ -208,24 +290,70 @@ describe("acciones de pedidos", () => {
     revalidatePathMock.mockReset();
   });
 
-  it("rechaza a un CAJERO", async () => {
+  async function actions() {
+    return import("@/server/actions/pedidos");
+  }
+
+  it("RBAC: CAJERO rechazado en crear, alternar y eliminar", async () => {
     requireAdminMock.mockRejectedValue(
       new Error("Solo el admin puede realizar esta acción."),
     );
-    const { crearPedidoAction } = await import("@/server/actions/pedidos");
-    const fd = new FormData();
-    fd.append("proveedorId", "prov-1");
-    fd.append("dia", "15/09");
-    fd.append("valor", "0");
-    fd.append("nota", "Algo");
-    await expect(crearPedidoAction({ ok: true, ts: 0 }, fd)).rejects.toThrow(
-      /admin/i,
-    );
+    const {
+      crearPedidoAction,
+      alternarEstadoPedidoAction,
+      eliminarPedidoAction,
+    } = await actions();
+
+    const fdCrear = new FormData();
+    fdCrear.append("proveedorId", "prov-1");
+    fdCrear.append("dia", "15/09");
+    fdCrear.append("valor", "0");
+    fdCrear.append("nota", "Algo");
+    await expect(
+      crearPedidoAction({ ok: true, ts: 0 }, fdCrear),
+    ).rejects.toThrow(/admin/i);
+
+    const fdId = new FormData();
+    fdId.append("id", "ped-1");
+    await expect(alternarEstadoPedidoAction(fdId)).rejects.toThrow(/admin/i);
+    await expect(eliminarPedidoAction(fdId)).rejects.toThrow(/admin/i);
+
     expect(pedidoCreate).not.toHaveBeenCalled();
+    expect(pedidoUpdateMany).not.toHaveBeenCalled();
+    expect(pedidoDeleteMany).not.toHaveBeenCalled();
+  });
+
+  it("RBAC: usuario inactivo o borrado rechazado en las tres acciones", async () => {
+    requireAdminMock.mockRejectedValue(
+      new Error("NEXT_REDIRECT:/api/auth/invalidar-sesion?reason=inactive"),
+    );
+    const {
+      crearPedidoAction,
+      alternarEstadoPedidoAction,
+      eliminarPedidoAction,
+    } = await actions();
+
+    const fdCrear = new FormData();
+    fdCrear.append("proveedorId", "prov-1");
+    fdCrear.append("dia", "15/09");
+    fdCrear.append("valor", "0");
+    fdCrear.append("nota", "Algo");
+    await expect(
+      crearPedidoAction({ ok: true, ts: 0 }, fdCrear),
+    ).rejects.toThrow(/invalidar-sesion|inactive/i);
+
+    const fdId = new FormData();
+    fdId.append("id", "ped-1");
+    await expect(alternarEstadoPedidoAction(fdId)).rejects.toThrow(
+      /invalidar-sesion|inactive/i,
+    );
+    await expect(eliminarPedidoAction(fdId)).rejects.toThrow(
+      /invalidar-sesion|inactive/i,
+    );
   });
 
   it("valida con Zod antes de escribir", async () => {
-    const { crearPedidoAction } = await import("@/server/actions/pedidos");
+    const { crearPedidoAction } = await actions();
     const fd = new FormData();
     fd.append("proveedorId", "prov-1");
     fd.append("dia", "15/09");
@@ -240,7 +368,7 @@ describe("acciones de pedidos", () => {
 
   it("anti-IDOR: proveedor de otra tienda o inactivo", async () => {
     proveedorFindFirst.mockResolvedValue(null);
-    const { crearPedidoAction } = await import("@/server/actions/pedidos");
+    const { crearPedidoAction } = await actions();
     const fd = new FormData();
     fd.append("proveedorId", "prov-ajeno");
     fd.append("dia", "15/09");
@@ -260,7 +388,7 @@ describe("acciones de pedidos", () => {
   it("crea un pedido pendiente", async () => {
     proveedorFindFirst.mockResolvedValue({ id: "prov-1" });
     pedidoCreate.mockResolvedValue({ id: "ped-1" });
-    const { crearPedidoAction } = await import("@/server/actions/pedidos");
+    const { crearPedidoAction } = await actions();
     const fd = new FormData();
     fd.append("proveedorId", "prov-1");
     fd.append("dia", "15/09");
@@ -283,9 +411,7 @@ describe("acciones de pedidos", () => {
 
   it("anti-IDOR: no alterna un id de otra tienda", async () => {
     pedidoFindFirst.mockResolvedValue(null);
-    const { alternarEstadoPedidoAction } = await import(
-      "@/server/actions/pedidos"
-    );
+    const { alternarEstadoPedidoAction } = await actions();
     const fd = new FormData();
     fd.append("id", "ped-ajeno");
     const r = await alternarEstadoPedidoAction(fd);
@@ -297,26 +423,61 @@ describe("acciones de pedidos", () => {
     expect(pedidoUpdateMany).not.toHaveBeenCalled();
   });
 
-  it("alterna el estado acotado por tienda", async () => {
+  it("alterna el estado acotado por tienda e incluye estado en el where", async () => {
     pedidoFindFirst.mockResolvedValue({ id: "ped-1", estado: "Pendiente" });
     pedidoUpdateMany.mockResolvedValue({ count: 1 });
-    const { alternarEstadoPedidoAction } = await import(
-      "@/server/actions/pedidos"
-    );
+    const { alternarEstadoPedidoAction } = await actions();
     const fd = new FormData();
     fd.append("id", "ped-1");
     const r = await alternarEstadoPedidoAction(fd);
     expect(r.ok).toBe(true);
     expect(pedidoUpdateMany).toHaveBeenCalledWith({
-      where: { id: "ped-1", tiendaId: "tienda-a" },
+      where: { id: "ped-1", tiendaId: "tienda-a", estado: "Pendiente" },
       data: { estado: "Recibido" },
     });
     expect(revalidatePathMock).toHaveBeenCalledWith("/pedidos");
   });
 
+  it("alterna Pedido → Recibido", async () => {
+    pedidoFindFirst.mockResolvedValue({ id: "ped-2", estado: "Pedido" });
+    pedidoUpdateMany.mockResolvedValue({ count: 1 });
+    const { alternarEstadoPedidoAction } = await actions();
+    const fd = new FormData();
+    fd.append("id", "ped-2");
+    const r = await alternarEstadoPedidoAction(fd);
+    expect(r.ok).toBe(true);
+    expect(pedidoUpdateMany).toHaveBeenCalledWith({
+      where: { id: "ped-2", tiendaId: "tienda-a", estado: "Pedido" },
+      data: { estado: "Recibido" },
+    });
+  });
+
+  it("rechaza alternar Cancelado sin tocar la BD", async () => {
+    pedidoFindFirst.mockResolvedValue({ id: "ped-3", estado: "Cancelado" });
+    const { alternarEstadoPedidoAction } = await actions();
+    const fd = new FormData();
+    fd.append("id", "ped-3");
+    const r = await alternarEstadoPedidoAction(fd);
+    expect(r.ok).toBe(false);
+    if (!r.ok) {
+      expect(r.error).toMatch(/no se puede alternar/i);
+    }
+    expect(pedidoUpdateMany).not.toHaveBeenCalled();
+    expect(revalidatePathMock).not.toHaveBeenCalled();
+  });
+
+  it("rechaza id demasiado largo", async () => {
+    const { eliminarPedidoAction } = await actions();
+    const fd = new FormData();
+    fd.append("id", "x".repeat(65));
+    const r = await eliminarPedidoAction(fd);
+    expect(r.ok).toBe(false);
+    expect(pedidoDeleteMany).not.toHaveBeenCalled();
+  });
+
   it("anti-IDOR: deleteMany por tienda y count === 0", async () => {
     pedidoDeleteMany.mockResolvedValue({ count: 0 });
-    const { eliminarPedidoAction } = await import("@/server/actions/pedidos");
+    const { eliminarPedidoAction } = await actions();
     const fd = new FormData();
     fd.append("id", "ped-ajeno");
     const r = await eliminarPedidoAction(fd);
@@ -329,7 +490,7 @@ describe("acciones de pedidos", () => {
 
   it("elimina un pedido de la tienda", async () => {
     pedidoDeleteMany.mockResolvedValue({ count: 1 });
-    const { eliminarPedidoAction } = await import("@/server/actions/pedidos");
+    const { eliminarPedidoAction } = await actions();
     const fd = new FormData();
     fd.append("id", "ped-1");
     const r = await eliminarPedidoAction(fd);

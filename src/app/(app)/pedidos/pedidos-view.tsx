@@ -32,12 +32,18 @@ import {
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { DetailSheet } from "@/components/detail-sheet";
 import { PageHeading } from "@/components/page-heading";
-import { StatusBadge } from "@/components/status-badge";
+import {
+  StatusBadge,
+  tonoDeEstadoTexto,
+  type EstadoTono,
+} from "@/components/status-badge";
 import { formatCOP } from "@/lib/format";
 import { MOBILE_FAB_CLASS } from "@/lib/mobile-fab";
 import {
   OPCIONES_ESTADO_PEDIDO,
   etiquetaEstadoPedido,
+  esEstadoPedidoAlternable,
+  esPedidoPendiente,
   esPedidoRecibido,
   filtraPedidos,
   type EstadoPedidoFiltro,
@@ -48,12 +54,16 @@ import {
   alternarEstadoPedidoAction,
   crearPedidoAction,
   eliminarPedidoAction,
-  type PedidoState,
 } from "@/server/actions/pedidos";
+import { INITIAL_ACTION_STATE } from "@/server/actions/_state";
 
 type ProveedorOpt = { id: string; nombre: string };
 
-const INITIAL: PedidoState = { ok: true, ts: 0 };
+function tonoDePedido(estado: string | null | undefined): EstadoTono {
+  if (esPedidoRecibido(estado)) return "exito";
+  if (esPedidoPendiente(estado)) return "alerta";
+  return tonoDeEstadoTexto(estado ?? "");
+}
 
 export function PedidosView({
   pedidos,
@@ -237,7 +247,6 @@ function PedidoCard({
   pedido: PedidoResumen;
   onOpen: () => void;
 }) {
-  const recibido = esPedidoRecibido(pedido.estado);
   const etiqueta = etiquetaEstadoPedido(pedido.estado);
 
   function handleKeyDown(event: KeyboardEvent) {
@@ -252,13 +261,10 @@ function PedidoCard({
       tabIndex={0}
       onClick={onOpen}
       onKeyDown={handleKeyDown}
-      aria-label={`Revisar nota de ${pedido.proveedor}`}
       className="flex cursor-pointer flex-col gap-3 rounded-xl border border-border bg-card p-4 text-left outline-none transition-colors hover:bg-muted/30 focus-visible:ring-2 focus-visible:ring-ring/50"
     >
       <div className="flex items-start justify-between gap-2">
-        <StatusBadge tono={recibido ? "exito" : "alerta"}>
-          {etiqueta}
-        </StatusBadge>
+        <StatusBadge tono={tonoDePedido(pedido.estado)}>{etiqueta}</StatusBadge>
         <span className="text-xs text-muted-foreground">{pedido.dia}</span>
       </div>
       <h2 className="font-heading text-base font-semibold leading-snug">
@@ -297,6 +303,7 @@ function DetallePedidoSheet({
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [pending, startTransition] = useTransition();
   const recibido = esPedidoRecibido(detalle?.estado);
+  const alternable = esEstadoPedidoAlternable(detalle?.estado);
 
   function alternar() {
     if (!detalle) return;
@@ -340,7 +347,7 @@ function DetallePedidoSheet({
         description={detalle ? `Día ${detalle.dia}` : undefined}
         badge={
           detalle ? (
-            <StatusBadge tono={recibido ? "exito" : "alerta"}>
+            <StatusBadge tono={tonoDePedido(detalle.estado)}>
               {etiquetaEstadoPedido(detalle.estado)}
             </StatusBadge>
           ) : undefined
@@ -369,24 +376,26 @@ function DetallePedidoSheet({
         actions={
           detalle ? (
             <>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={alternar}
-                disabled={pending}
-              >
-                {recibido ? (
-                  <>
-                    <Undo2 className="size-4" />
-                    Volver a pendiente
-                  </>
-                ) : (
-                  <>
-                    <Check className="size-4" />
-                    Marcar recibido
-                  </>
-                )}
-              </Button>
+              {alternable ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={alternar}
+                  disabled={pending}
+                >
+                  {recibido ? (
+                    <>
+                      <Undo2 className="size-4" />
+                      Volver a pendiente
+                    </>
+                  ) : (
+                    <>
+                      <Check className="size-4" />
+                      Marcar recibido
+                    </>
+                  )}
+                </Button>
+              ) : null}
               <Button
                 type="button"
                 variant="ghost"
@@ -426,7 +435,10 @@ function PedidoForm({
   proveedores: ProveedorOpt[];
   onSuccess?: () => void;
 }) {
-  const [state, action, pending] = useActionState(crearPedidoAction, INITIAL);
+  const [state, action, pending] = useActionState(
+    crearPedidoAction,
+    INITIAL_ACTION_STATE,
+  );
   const [proveedorId, setProveedorId] = useState(proveedores[0]?.id ?? "");
   const lastTs = useRef(0);
 
