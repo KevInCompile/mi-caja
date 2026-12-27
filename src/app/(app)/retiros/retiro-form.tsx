@@ -197,7 +197,7 @@ export function RetiroForm({
             <AlertCircle className="size-3.5" />
             Impacto en el acumulado
           </div>
-          <p className="text-danger/90">
+          <p className="text-danger">
             Al guardar este retiro se descontarán{" "}
             <strong>{formatCOP(valorNum)}</strong> del total de{" "}
             <strong>

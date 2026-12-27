@@ -1,8 +1,10 @@
 /** @vitest-environment jsdom */
+import { useState } from "react";
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DetailSheet } from "../src/components/detail-sheet";
 import { StatusBadge } from "../src/components/status-badge";
+import { detallePorId } from "../src/lib/row-interaction";
 
 afterEach(() => {
   cleanup();
@@ -53,5 +55,39 @@ describe("DetailSheet", () => {
     expect(screen.queryByText("Nota")).toBeNull();
     expect(screen.queryByRole("button", { name: "Eliminar" })).toBeNull();
     expect(screen.getByText("02/09")).toBeTruthy();
+  });
+
+  it("se cierra solo cuando el ítem desaparece de la lista viva", () => {
+    type Item = { id: string; nombre: string };
+    const inicial: Item[] = [
+      { id: "1", nombre: "Arroz" },
+      { id: "2", nombre: "Aceite" },
+    ];
+
+    function Harness({ items }: { items: Item[] }) {
+      const [detalleId, setDetalleId] = useState<string | null>("1");
+      const detalle = detallePorId(items, detalleId);
+      return (
+        <DetailSheet
+          open={detalle != null}
+          onOpenChange={(open) => {
+            if (!open) setDetalleId(null);
+          }}
+          title={detalle?.nombre ?? ""}
+          fields={
+            detalle
+              ? [{ label: "Nombre", value: detalle.nombre }]
+              : []
+          }
+        />
+      );
+    }
+
+    const { rerender } = render(<Harness items={inicial} />);
+    expect(screen.getByRole("heading", { name: "Arroz" })).toBeTruthy();
+
+    rerender(<Harness items={inicial.filter((i) => i.id !== "1")} />);
+    expect(screen.queryByRole("heading", { name: "Arroz" })).toBeNull();
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 });

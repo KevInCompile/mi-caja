@@ -20,6 +20,7 @@ function renderTabla(onRowClick?: (row: Fila) => void) {
       rows={FILAS}
       rowKey={(r) => r.id}
       onRowClick={onRowClick}
+      rowLabel={(r) => `Ver ${r.nombre}`}
       columns={[
         {
           key: "nombre",
@@ -46,6 +47,14 @@ function primeraFilaDesktop() {
   const fila = tablas[0].querySelector("tbody tr");
   expect(fila).toBeTruthy();
   return fila as HTMLTableRowElement;
+}
+
+function primeraTarjetaMobile() {
+  const cards = document.querySelectorAll(
+    '[data-slot="responsive-cards"] [data-slot="card"]',
+  );
+  expect(cards.length).toBeGreaterThan(0);
+  return cards[0] as HTMLElement;
 }
 
 describe("ResponsiveTable onRowClick", () => {
@@ -92,7 +101,10 @@ describe("ResponsiveTable onRowClick", () => {
 
   it("marca la fila como focuseable solo con onRowClick", () => {
     const { rerender } = renderTabla(vi.fn());
-    expect(primeraFilaDesktop().tabIndex).toBe(0);
+    const fila = primeraFilaDesktop();
+    expect(fila.tabIndex).toBe(0);
+    expect(fila.getAttribute("aria-label")).toBe("Ver Arroz");
+    expect(fila.className).toContain("focus-visible:ring-2");
 
     rerender(
       <ResponsiveTable
@@ -108,5 +120,26 @@ describe("ResponsiveTable onRowClick", () => {
       />,
     );
     expect(primeraFilaDesktop().tabIndex).toBe(-1);
+  });
+
+  it("dispara en la tarjeta mobile con clic y teclado", () => {
+    const onRowClick = vi.fn();
+    renderTabla(onRowClick);
+
+    const card = primeraTarjetaMobile();
+    expect(card.getAttribute("aria-label")).toBe("Ver Arroz");
+    expect(card.className).toContain("focus-visible:ring-2");
+
+    fireEvent.click(within(card).getByText("Arroz"));
+    expect(onRowClick).toHaveBeenCalledWith(FILAS[0]);
+
+    onRowClick.mockClear();
+    fireEvent.keyDown(card, { key: "Enter" });
+    fireEvent.keyDown(card, { key: " " });
+    expect(onRowClick).toHaveBeenCalledTimes(2);
+
+    onRowClick.mockClear();
+    fireEvent.click(within(card).getByLabelText("Eliminar"));
+    expect(onRowClick).not.toHaveBeenCalled();
   });
 });

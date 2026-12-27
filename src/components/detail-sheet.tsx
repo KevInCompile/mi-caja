@@ -21,19 +21,13 @@ type Props = {
   onOpenChange: (open: boolean) => void;
   title: string;
   description?: string;
-  /** Píldora de estado opcional (p. ej. `<StatusBadge>`). */
   badge?: ReactNode;
-  /** Monto destacado; el caller lo formatea. */
   monto?: ReactNode;
   fields: DetailField[];
   nota?: string | null;
   actions?: ReactNode;
 };
 
-/**
- * Panel de detalle al tocar una fila: cabecera neutra, grilla de campos,
- * nota opcional y acciones al pie. No escribe nada: solo presenta.
- */
 export function DetailSheet({
   open,
   onOpenChange,

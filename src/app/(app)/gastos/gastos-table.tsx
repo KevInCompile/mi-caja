@@ -19,6 +19,7 @@ import {
   StatusBadge,
   tonoDePagadoCon,
 } from "@/components/status-badge";
+import { detallePorId } from "@/lib/row-interaction";
 import { cn } from "@/lib/utils";
 import { AnotadoPor } from "@/components/anotado-por";
 
@@ -193,14 +194,9 @@ function AcordeonPorDia({
   );
 }
 
-/**
- * Filas de los gastos de un día.
- *
- * Reusa `ResponsiveTable` para que en mobile se vean como tarjetas igual que
- * antes, y para no tener dos tablas distintas que mantener.
- */
 function TablaGastos({ items }: { items: GastoView[] }) {
-  const [detalle, setDetalle] = useState<GastoView | null>(null);
+  const [detalleId, setDetalleId] = useState<string | null>(null);
+  const detalle = detallePorId(items, detalleId);
 
   return (
     <>
@@ -208,7 +204,8 @@ function TablaGastos({ items }: { items: GastoView[] }) {
         rows={items}
         rowKey={(g) => g.id}
         emptyMessage=""
-        onRowClick={setDetalle}
+        onRowClick={(g) => setDetalleId(g.id)}
+        rowLabel={(g) => `Ver gasto de ${g.proveedor}`}
         columns={[
           {
             key: "concepto",
@@ -310,7 +307,7 @@ function TablaGastos({ items }: { items: GastoView[] }) {
       <DetailSheet
         open={detalle != null}
         onOpenChange={(open) => {
-          if (!open) setDetalle(null);
+          if (!open) setDetalleId(null);
         }}
         title={detalle?.proveedor ?? ""}
         description={

@@ -38,19 +38,15 @@ type Props<T> = {
   fields?: Field<T>[];
   emptyMessage?: React.ReactNode;
   rowClassName?: (row: T) => string | undefined;
-  /** clave única estable por fila */
   rowKey: (row: T, index: number) => string;
-  /** Al tocar la fila (desktop o card mobile). No dispara sobre controles internos. */
   onRowClick?: (row: T) => void;
+  /** Etiqueta accesible cuando la fila/tarjeta abre el detalle. */
+  rowLabel?: (row: T) => string;
 };
 
-/**
- * Tabla responsive:
- *  - en desktop (`md:`+) renderiza <Table> clásica con columns
- *  - en mobile (`< md`) renderiza cards apiladas con fields
- *
- * Si no se pasan `fields`, en mobile renderiza solo las columnas no hidden.
- */
+const FILA_CLICKABLE =
+  "cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50";
+
 export function ResponsiveTable<T>({
   rows,
   columns,
@@ -59,6 +55,7 @@ export function ResponsiveTable<T>({
   rowClassName,
   rowKey,
   onRowClick,
+  rowLabel,
 }: Props<T>) {
   if (rows.length === 0) {
     return (
@@ -91,6 +88,11 @@ export function ResponsiveTable<T>({
     onRowClick(row);
   }
 
+  function etiqueta(row: T): string | undefined {
+    if (!onRowClick) return undefined;
+    return rowLabel?.(row) ?? "Ver detalle";
+  }
+
   return (
     <>
       <div className="hidden md:block overflow-x-auto">
@@ -117,9 +119,10 @@ export function ResponsiveTable<T>({
                 key={rowKey(row, i)}
                 className={cn(
                   rowClassName?.(row),
-                  onRowClick && "cursor-pointer",
+                  onRowClick && FILA_CLICKABLE,
                 )}
                 tabIndex={onRowClick ? 0 : undefined}
+                aria-label={etiqueta(row)}
                 onClick={(e) => handleClick(row, e)}
                 onKeyDown={(e) => handleKeyDown(row, e)}
               >
@@ -140,15 +143,16 @@ export function ResponsiveTable<T>({
         </Table>
       </div>
 
-      <div className="md:hidden space-y-3">
+      <div data-slot="responsive-cards" className="md:hidden space-y-3">
         {rows.map((row, i) => (
           <Card
             key={rowKey(row, i)}
             className={cn(
               rowClassName?.(row),
-              onRowClick && "cursor-pointer",
+              onRowClick && FILA_CLICKABLE,
             )}
             tabIndex={onRowClick ? 0 : undefined}
+            aria-label={etiqueta(row)}
             onClick={(e) => handleClick(row, e)}
             onKeyDown={(e) => handleKeyDown(row, e)}
           >

@@ -1,6 +1,7 @@
 /** @vitest-environment jsdom */
 import { describe, expect, it } from "vitest";
 import {
+  detallePorId,
   esObjetivoInteractivo,
   esTeclaDeActivacion,
 } from "../src/lib/row-interaction";
@@ -46,5 +47,22 @@ describe("esObjetivoInteractivo", () => {
   it("tolera targets nulos o no Element", () => {
     expect(esObjetivoInteractivo(null)).toBe(false);
     expect(esObjetivoInteractivo(document.createTextNode("x"))).toBe(false);
+  });
+});
+
+describe("detallePorId", () => {
+  const items = [
+    { id: "a", nombre: "Uno" },
+    { id: "b", nombre: "Dos" },
+  ];
+
+  it("devuelve el ítem vivo de la lista", () => {
+    expect(detallePorId(items, "b")).toEqual(items[1]);
+  });
+
+  it("devuelve null si el id ya no está (cierra el detalle)", () => {
+    expect(detallePorId(items, "gone")).toBeNull();
+    expect(detallePorId(items, null)).toBeNull();
+    expect(detallePorId([], "a")).toBeNull();
   });
 });

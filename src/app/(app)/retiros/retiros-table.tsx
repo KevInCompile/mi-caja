@@ -23,6 +23,7 @@ import {
   tonoDeSaleDe,
   tonoDeTipoRetiro,
 } from "@/components/status-badge";
+import { detallePorId } from "@/lib/row-interaction";
 
 type RetiroView = {
   id: string;
@@ -117,7 +118,8 @@ export function RetirosTable({
   retiros: RetiroView[];
   agruparPorMes?: boolean;
 }) {
-  const [detalle, setDetalle] = useState<RetiroView | null>(null);
+  const [detalleId, setDetalleId] = useState<string | null>(null);
+  const detalle = detallePorId(retiros, detalleId);
 
   if (!agruparPorMes) {
     return (
@@ -126,7 +128,8 @@ export function RetirosTable({
           rows={retiros}
           rowKey={(r) => r.id}
           emptyMessage="No hay retiros en este periodo."
-          onRowClick={setDetalle}
+          onRowClick={(r) => setDetalleId(r.id)}
+          rowLabel={(r) => `Ver retiro ${r.concepto}`}
           columns={[
             {
               key: "fecha",
@@ -260,16 +263,13 @@ export function RetirosTable({
         <DetalleRetiroSheet
           detalle={detalle}
           onOpenChange={(open) => {
-            if (!open) setDetalle(null);
+            if (!open) setDetalleId(null);
           }}
         />
       </>
     );
   }
 
-  // ---------------------------------------------------------------------
-  // Modo agrupado: un bloque por mes con subtotal.
-  // ---------------------------------------------------------------------
   type Grupo = { key: string; label: string; items: RetiroView[] };
   const MESES_LARGO = [
     "Enero",
@@ -336,7 +336,8 @@ export function RetirosTable({
                 rows={grupo.items}
                 rowKey={(r) => r.id}
                 emptyMessage=""
-                onRowClick={setDetalle}
+                onRowClick={(r) => setDetalleId(r.id)}
+                rowLabel={(r) => `Ver retiro ${r.concepto}`}
                 columns={[
                   {
                     key: "fecha",
@@ -419,7 +420,7 @@ export function RetirosTable({
       <DetalleRetiroSheet
         detalle={detalle}
         onOpenChange={(open) => {
-          if (!open) setDetalle(null);
+          if (!open) setDetalleId(null);
         }}
       />
     </>

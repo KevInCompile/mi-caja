@@ -1,9 +1,5 @@
 import { cn } from "@/lib/utils";
 
-/**
- * Monograma «M.» de la marca: tinta `#030a11` con acento azul 300.
- * En oscuro lleva borde para no fundirse con la barra.
- */
 export function BrandMark({ className }: { className?: string }) {
   return (
     <div
