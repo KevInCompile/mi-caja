@@ -7,6 +7,7 @@ import {
   ordenaDeudas,
   etiquetaVencimientoDeuda,
   claseTonoVencimiento,
+  vencimientoParaDetalle,
   type EstadoDeuda,
   type DeudaResumen,
 } from "../src/lib/deudas";
@@ -355,10 +356,10 @@ describe("etiquetaVencimientoDeuda", () => {
     );
   });
 
-  it("por vencer (≤3 días) → Vence el {fecha} con tono pending", () => {
+  it("por vencer (≤3 días) → Vence pronto · {fecha} con tono pending", () => {
     const etiqueta = etiquetaVencimientoDeuda(dia("2026-12-16"), hoy);
     expect(etiqueta).toEqual({
-      texto: "Vence el 16/12/2026",
+      texto: "Vence pronto · 16/12/2026",
       tono: "pending",
     });
     expect(claseTonoVencimiento(etiqueta!.tono)).toBe(
@@ -366,12 +367,52 @@ describe("etiquetaVencimientoDeuda", () => {
     );
   });
 
-  it("en plazo → Vence el {fecha} con tono muted", () => {
+  it("en plazo → Vence el {fecha} con tono muted (texto distinto a por vencer)", () => {
     const etiqueta = etiquetaVencimientoDeuda(dia("2026-12-31"), hoy);
     expect(etiqueta).toEqual({
       texto: "Vence el 31/12/2026",
       tono: "muted",
     });
+    expect(etiqueta!.texto.startsWith("Vence pronto")).toBe(false);
     expect(claseTonoVencimiento(etiqueta!.tono)).toBe("text-muted-foreground");
+  });
+});
+
+describe("vencimientoParaDetalle", () => {
+  const hoy = dia("2026-12-14");
+
+  it("una deuda pagada con vencimiento pasado muestra solo la fecha, sin aviso de vencida", () => {
+    const visible = vencimientoParaDetalle(
+      {
+        pagado: true,
+        fechaVencimiento: dia("2026-12-01"),
+      },
+      hoy,
+    );
+    expect(visible).toEqual({
+      texto: "01/12/2026",
+      tono: null,
+    });
+    expect(visible!.texto.startsWith("Venció")).toBe(false);
+  });
+
+  it("una deuda pendiente vencida sí muestra el aviso", () => {
+    const visible = vencimientoParaDetalle(
+      {
+        pagado: false,
+        fechaVencimiento: dia("2026-12-01"),
+      },
+      hoy,
+    );
+    expect(visible).toEqual({
+      texto: "Venció el 01/12/2026",
+      tono: "danger",
+    });
+  });
+
+  it("sin fecha de vencimiento no muestra nada", () => {
+    expect(
+      vencimientoParaDetalle({ pagado: false, fechaVencimiento: null }, hoy),
+    ).toBeNull();
   });
 });

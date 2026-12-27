@@ -1,6 +1,11 @@
 "use client";
 
-import { useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
+import {
+  useState,
+  type KeyboardEvent,
+  type MouseEvent,
+  type ReactNode,
+} from "react";
 import { toast } from "sonner";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -63,13 +68,17 @@ type RowView = {
   anotadoPor: string | null;
 };
 
+export type TonoDescuadre = "danger" | "success" | "muted" | "default";
+
 export function formatoDescuadreCompacto(descuadre: number | null): {
   texto: string;
+  tono: TonoDescuadre;
   clase: string;
 } {
   if (descuadre == null) {
     return {
       texto: "—",
+      tono: "muted",
       clase: "font-numeric tabular-nums text-muted-foreground",
     };
   }
@@ -77,19 +86,53 @@ export function formatoDescuadreCompacto(descuadre: number | null): {
   if (descuadre < 0) {
     return {
       texto: `−${monto}`,
+      tono: "danger",
       clase: "font-numeric tabular-nums text-danger",
     };
   }
   if (descuadre === 0) {
     return {
       texto: formatCOP(0),
+      tono: "success",
       clase: "font-numeric tabular-nums text-success",
     };
   }
   return {
     texto: `+${monto}`,
+    tono: "default",
     clase: "font-numeric tabular-nums",
   };
+}
+
+async function persistirCierre(
+  formData: FormData,
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  const fd = new FormData();
+  fd.append("fecha", formData.get("fecha")?.toString() ?? "");
+  fd.append("cajaApertura", formData.get("cajaApertura")?.toString() ?? "0");
+  fd.append("cajaCierre", formData.get("cajaCierre")?.toString() ?? "0");
+  fd.append(
+    "efectivoGuardado",
+    formData.get("efectivoGuardado")?.toString() ?? "0",
+  );
+  fd.append(
+    "efectivoRealContado",
+    formData.get("efectivoRealContado")?.toString() ?? "",
+  );
+  fd.append(
+    "motivoDescuadre",
+    formData.get("motivoDescuadre")?.toString() ?? "",
+  );
+  fd.append("revisadoPor", formData.get("revisadoPor")?.toString() ?? "");
+  const result = await guardarCierreAction({ ok: true, ts: 0 }, fd);
+  if (!result.ok) return { ok: false, error: result.error };
+  return { ok: true };
+}
+
+async function eliminarCierrePorFecha(fechaStr: string): Promise<void> {
+  const fd = new FormData();
+  fd.append("fecha", fechaStr);
+  await eliminarCierreAction(fd);
 }
 
 export function estadoCierreDetalle(
@@ -127,7 +170,6 @@ export function CierreCards({
         <CierreCard
           row={rows[0]}
           hasMovimiento={pendientesSet.has(rows[0].fecha.slice(0, 10))}
-          destacado
         />
       ) : null}
 
@@ -143,6 +185,7 @@ export function CierreCards({
       ) : null}
 
       <DetalleCierreAnteriorSheet
+        key={detalle?.id ?? "cerrado"}
         detalle={detalle}
         hasMovimiento={
           detalle
@@ -297,6 +340,10 @@ function CierresAnteriores({
   );
 }
 
+function montoCampo(valor: number): ReactNode {
+  return <span className="font-numeric tabular-nums">{formatCOP(valor)}</span>;
+}
+
 function DetalleCierreAnteriorSheet({
   detalle,
   hasMovimiento,
@@ -320,27 +367,7 @@ function DetalleCierreAnteriorSheet({
   async function handleSubmit(formData: FormData) {
     setSaving(true);
     try {
-      const fd = new FormData();
-      fd.append("fecha", formData.get("fecha")?.toString() ?? "");
-      fd.append(
-        "cajaApertura",
-        formData.get("cajaApertura")?.toString() ?? "0",
-      );
-      fd.append("cajaCierre", formData.get("cajaCierre")?.toString() ?? "0");
-      fd.append(
-        "efectivoGuardado",
-        formData.get("efectivoGuardado")?.toString() ?? "0",
-      );
-      fd.append(
-        "efectivoRealContado",
-        formData.get("efectivoRealContado")?.toString() ?? "",
-      );
-      fd.append(
-        "motivoDescuadre",
-        formData.get("motivoDescuadre")?.toString() ?? "",
-      );
-      fd.append("revisadoPor", formData.get("revisadoPor")?.toString() ?? "");
-      const result = await guardarCierreAction({ ok: true, ts: 0 }, fd);
+      const result = await persistirCierre(formData);
       if (!result.ok) {
         toast.error(result.error);
       } else {
@@ -353,9 +380,7 @@ function DetalleCierreAnteriorSheet({
   }
 
   async function handleDelete() {
-    const fd = new FormData();
-    fd.append("fecha", fechaStr);
-    await eliminarCierreAction(fd);
+    await eliminarCierrePorFecha(fechaStr);
     toast.success("Cierre eliminado");
     onOpenChange(false);
   }
@@ -398,22 +423,55 @@ function DetalleCierreAnteriorSheet({
           detalle
             ? [
                 {
-                  label: "Efectivo esperado",
-                  value: (
-                    <span className="font-numeric tabular-nums">
-                      {formatCOP(detalle.efectivoAcumulado)}
-                    </span>
-                  ),
+                  label: "Caja de apertura",
+                  value: montoCampo(detalle.cajaApertura),
+                },
+                {
+                  label: "Caja al cierre",
+                  value: montoCampo(detalle.cajaCierre),
+                },
+                {
+                  label: "Efectivo guardado",
+                  value: montoCampo(detalle.efectivoGuardado),
                 },
                 {
                   label: "Conteo físico",
-                  value: (
-                    <span className="font-numeric tabular-nums">
-                      {detalle.efectivoRealContado == null
-                        ? "Sin conteo"
-                        : formatCOP(detalle.efectivoRealContado)}
-                    </span>
-                  ),
+                  value:
+                    detalle.efectivoRealContado == null
+                      ? "Sin conteo"
+                      : montoCampo(detalle.efectivoRealContado),
+                },
+                {
+                  label: "Efectivo esperado",
+                  value: montoCampo(detalle.efectivoAcumulado),
+                },
+                {
+                  label: "Total venta del día",
+                  value: montoCampo(detalle.totalVentaDelDia),
+                },
+                {
+                  label: "Gastos de caja",
+                  value: montoCampo(detalle.gastosCaja),
+                },
+                {
+                  label: "Gastos en efectivo",
+                  value: montoCampo(detalle.gastosEfectivo),
+                },
+                {
+                  label: "Gastos por transferencia",
+                  value: montoCampo(detalle.gastosTransferencia),
+                },
+                {
+                  label: "Retiros en efectivo",
+                  value: montoCampo(detalle.retirosEfectivo),
+                },
+                {
+                  label: "Retiros por transferencia",
+                  value: montoCampo(detalle.retirosTransferencia),
+                },
+                {
+                  label: "Transferencia recibida",
+                  value: montoCampo(detalle.transferenciaDia),
                 },
                 {
                   label: "Revisado por",
@@ -613,11 +671,9 @@ function PendienteCard({ fecha }: { fecha: string }) {
 function CierreCard({
   row,
   hasMovimiento,
-  destacado = false,
 }: {
   row: RowView;
   hasMovimiento: boolean;
-  destacado?: boolean;
 }) {
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -632,27 +688,7 @@ function CierreCard({
   async function handleSubmit(formData: FormData) {
     setSaving(true);
     try {
-      const fd = new FormData();
-      fd.append("fecha", formData.get("fecha")?.toString() ?? "");
-      fd.append(
-        "cajaApertura",
-        formData.get("cajaApertura")?.toString() ?? "0",
-      );
-      fd.append("cajaCierre", formData.get("cajaCierre")?.toString() ?? "0");
-      fd.append(
-        "efectivoGuardado",
-        formData.get("efectivoGuardado")?.toString() ?? "0",
-      );
-      fd.append(
-        "efectivoRealContado",
-        formData.get("efectivoRealContado")?.toString() ?? "",
-      );
-      fd.append(
-        "motivoDescuadre",
-        formData.get("motivoDescuadre")?.toString() ?? "",
-      );
-      fd.append("revisadoPor", formData.get("revisadoPor")?.toString() ?? "");
-      const result = await guardarCierreAction({ ok: true, ts: 0 }, fd);
+      const result = await persistirCierre(formData);
       if (!result.ok) {
         toast.error(result.error);
       } else {
@@ -665,13 +701,9 @@ function CierreCard({
   }
 
   async function handleDelete() {
-    const fd = new FormData();
-    fd.append("fecha", fechaStr);
-    await eliminarCierreAction(fd);
+    await eliminarCierrePorFecha(fechaStr);
     toast.success("Cierre eliminado");
   }
-
-  if (!destacado) return null;
 
   return (
     <CierreDeHoy

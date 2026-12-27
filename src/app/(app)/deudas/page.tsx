@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/db";
 import { requireAdminPage, requireTiendaId } from "@/lib/auth-guard";
-import { startOfDayUTC } from "@/lib/dates";
+import { hoyBogotaUTC } from "@/lib/dates";
 import { DeudasView } from "./deudas-view";
 import {
   filtraDeudas,
@@ -22,7 +22,7 @@ export default async function DeudasPage({ searchParams }: Props) {
   const tiendaId = await requireTiendaId();
   const params = await searchParams;
   const estado = parseEstadoDeuda(params.estado);
-  const hoy = startOfDayUTC(new Date());
+  const hoy = hoyBogotaUTC();
 
   const deudas = await prisma.deuda.findMany({
     where: { tiendaId },

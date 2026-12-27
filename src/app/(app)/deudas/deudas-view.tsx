@@ -23,6 +23,7 @@ import {
   claseTonoVencimiento,
   etiquetaVencimientoDeuda,
   OPCIONES_ESTADO,
+  vencimientoParaDetalle,
   type DeudaResumen,
   type EstadoDeuda,
 } from "@/lib/deudas";
@@ -332,7 +333,6 @@ function DeudasLista({ deudas, hoy }: { deudas: DeudaView[]; hoy: Date }) {
             ? `Registrada el ${formatShortDate(detalle.fecha)}`
             : undefined
         }
-        badge={detalle ? <EstadoDeudaBadge deuda={detalle} /> : undefined}
         monto={
           detalle ? (
             <span className="font-numeric tabular-nums">
@@ -353,22 +353,16 @@ function DeudasLista({ deudas, hoy }: { deudas: DeudaView[]; hoy: Date }) {
                 },
                 {
                   label: "Vencimiento",
-                  value: detalle.fechaVencimiento
-                    ? (() => {
-                        const etiqueta = etiquetaVencimientoDeuda(
-                          detalle.fechaVencimiento,
-                          hoy,
-                        );
-                        if (!etiqueta) {
-                          return formatShortDate(detalle.fechaVencimiento);
-                        }
-                        return (
-                          <span className={claseTonoVencimiento(etiqueta.tono)}>
-                            {etiqueta.texto}
-                          </span>
-                        );
-                      })()
-                    : "Sin fecha",
+                  value: (() => {
+                    const vencimiento = vencimientoParaDetalle(detalle, hoy);
+                    if (!vencimiento) return "Sin fecha";
+                    if (!vencimiento.tono) return vencimiento.texto;
+                    return (
+                      <span className={claseTonoVencimiento(vencimiento.tono)}>
+                        {vencimiento.texto}
+                      </span>
+                    );
+                  })(),
                 },
                 {
                   label: "Pago",

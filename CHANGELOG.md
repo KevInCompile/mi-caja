@@ -16,6 +16,12 @@ y este proyecto adhiere a [Semantic Versioning](https://semver.org/lang/es/).
 - `DetailSheet` en Deudas: detalle completo con aviso de que marcar pagada no
   mueve el balance, y cierre automático si el ítem deja de existir en la lista.
 
+### Corregido
+
+- El detalle de una deuda pagada ya no muestra aviso de vencida.
+- «Hoy» de vencimientos (Deudas y Campanita) usa el calendario de
+  America/Bogota, no el UTC del servidor.
+
 ## [1.0.0] - 2026-12-26
 
 ### Añadido

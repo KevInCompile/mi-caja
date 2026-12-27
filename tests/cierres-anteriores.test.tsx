@@ -32,6 +32,10 @@ function fila(overrides: {
   revisadoPor?: string | null;
   anotadoPor?: string | null;
   motivoDescuadre?: string | null;
+  gastosCaja?: number;
+  retirosEfectivo?: number;
+  transferenciaDia?: number;
+  totalVentaDelDia?: number;
 }) {
   return {
     id: overrides.id,
@@ -43,38 +47,38 @@ function fila(overrides: {
     efectivoRealContado: overrides.efectivoRealContado ?? 180000,
     motivoDescuadre: overrides.motivoDescuadre ?? null,
     revisadoPor: overrides.revisadoPor ?? null,
-    gastosCaja: 0,
-    gastosEfectivo: 0,
-    gastosTransferencia: 0,
-    totalGastos: 0,
+    gastosCaja: overrides.gastosCaja ?? 10000,
+    gastosEfectivo: 5000,
+    gastosTransferencia: 2000,
+    totalGastos: 17000,
     entradaEstimada: 0,
-    retirosEfectivo: 0,
+    retirosEfectivo: overrides.retirosEfectivo ?? 8000,
     retirosTransferencia: 0,
-    transferenciaDia: 0,
+    transferenciaDia: overrides.transferenciaDia ?? 30000,
     efectivoAcumulado: overrides.efectivoAcumulado ?? 200000,
     transferenciaAcumulado: 0,
     descuadre: overrides.descuadre === undefined ? -20000 : overrides.descuadre,
-    totalVentaDelDia: 250000,
+    totalVentaDelDia: overrides.totalVentaDelDia ?? 250000,
     anotadoPor: overrides.anotadoPor ?? "Ana",
   };
 }
 
 describe("formatoDescuadreCompacto", () => {
-  it("marca faltante en danger con signo −", () => {
+  it("marca faltante con signo − y tono danger", () => {
     const r = formatoDescuadreCompacto(-20000);
     expect(r.texto.startsWith("−")).toBe(true);
-    expect(r.clase).toContain("text-danger");
-    expect(r.clase).toContain("font-numeric");
+    expect(r.tono).toBe("danger");
   });
 
-  it("marca cuadre en success", () => {
+  it("marca cuadre con tono success", () => {
     const r = formatoDescuadreCompacto(0);
-    expect(r.clase).toContain("text-success");
+    expect(r.tono).toBe("success");
   });
 
   it("marca sobrante con signo +", () => {
     const r = formatoDescuadreCompacto(5000);
     expect(r.texto.startsWith("+")).toBe(true);
+    expect(r.tono).toBe("default");
   });
 });
 
@@ -110,6 +114,18 @@ describe("Cierres anteriores · tabla compacta", () => {
     }),
   ];
 
+  it("con 0 cierres no muestra la sección de anteriores", () => {
+    render(<CierreCards rows={[]} pendientes={[]} />);
+    expect(screen.queryByText("Cierres anteriores")).toBeNull();
+    expect(screen.getByText(/Sin cierres en el periodo/i)).toBeTruthy();
+  });
+
+  it("con 1 cierre solo muestra el destacado, sin tabla de anteriores", () => {
+    render(<CierreCards rows={[rows[0]]} pendientes={[]} />);
+    expect(screen.getByText("La caja del día")).toBeTruthy();
+    expect(screen.queryByText("Cierres anteriores")).toBeNull();
+  });
+
   it("mantiene el destacado y lista anteriores en tabla compacta", () => {
     render(<CierreCards rows={rows} pendientes={[]} />);
 
@@ -130,7 +146,25 @@ describe("Cierres anteriores · tabla compacta", () => {
     expect(within(tabla as HTMLElement).getByText("Carlos")).toBeTruthy();
   });
 
-  it("abre el DetailSheet al tocar una fila y cierra al quitar el ítem", () => {
+  it("abre el detalle con Enter y Space en la fila", () => {
+    render(<CierreCards rows={rows} pendientes={[]} />);
+    const filaAnterior = screen.getAllByLabelText(
+      /Ver cierre del 13\/12\/2026/i,
+    )[0];
+
+    fireEvent.keyDown(filaAnterior, { key: "Enter" });
+    expect(screen.getByRole("dialog")).toBeTruthy();
+    fireEvent.keyDown(document.body, { key: "Escape" });
+
+    // Cerrar vía onOpenChange del sheet: re-render limpio y probar Space
+    cleanup();
+    render(<CierreCards rows={rows} pendientes={[]} />);
+    const otra = screen.getAllByLabelText(/Ver cierre del 13\/12\/2026/i)[0];
+    fireEvent.keyDown(otra, { key: " " });
+    expect(screen.getByRole("dialog")).toBeTruthy();
+  });
+
+  it("abre el DetailSheet con campos operativos y cierra al quitar el ítem", () => {
     function Harness({ items }: { items: typeof rows }) {
       return <CierreCards rows={items} pendientes={[]} />;
     }
@@ -144,8 +178,15 @@ describe("Cierres anteriores · tabla compacta", () => {
     const dialog = screen.getByRole("dialog");
     expect(dialog).toBeTruthy();
     expect(within(dialog).getByText("Con descuadre")).toBeTruthy();
+    expect(within(dialog).getByText("Caja de apertura")).toBeTruthy();
+    expect(within(dialog).getByText("Caja al cierre")).toBeTruthy();
+    expect(within(dialog).getByText("Efectivo guardado")).toBeTruthy();
     expect(within(dialog).getByText("Efectivo esperado")).toBeTruthy();
     expect(within(dialog).getByText("Conteo físico")).toBeTruthy();
+    expect(within(dialog).getByText("Total venta del día")).toBeTruthy();
+    expect(within(dialog).getByText("Gastos de caja")).toBeTruthy();
+    expect(within(dialog).getByText("Retiros en efectivo")).toBeTruthy();
+    expect(within(dialog).getByText("Transferencia recibida")).toBeTruthy();
     expect(within(dialog).getByText("Revisado por")).toBeTruthy();
     expect(within(dialog).getByText("Motivo de descuadre")).toBeTruthy();
     expect(within(dialog).getByText("Error en el conteo")).toBeTruthy();

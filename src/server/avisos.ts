@@ -2,7 +2,7 @@ import "server-only";
 import { cache } from "react";
 import type { Role } from "@prisma/client";
 import { prisma } from "@/lib/db";
-import { startOfDayUTC } from "@/lib/dates";
+import { hoyBogotaUTC } from "@/lib/dates";
 import { formatCOP } from "@/lib/format";
 import {
   type Aviso,
@@ -25,7 +25,7 @@ export const avisosDeTienda = cache(async function avisosDeTienda(
   role: Role,
   diaCorte: number,
 ): Promise<AvisosDeTienda> {
-  const hoy = startOfDayUTC(new Date());
+  const hoy = hoyBogotaUTC();
   const dondeBorradores = {
     tiendaId,
     estado: { in: [...ESTADOS_SIN_CONFIRMAR] },
