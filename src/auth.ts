@@ -11,21 +11,22 @@ declare module "next-auth" {
       id: string;
       role: AppRole;
       tiendaId: string;
+      huellaClave: string;
     } & DefaultSession["user"];
   }
   interface User {
     role: AppRole;
     tiendaId: string;
+    huellaClave: string;
   }
 }
 
 export const { auth, handlers, signIn, signOut } = NextAuth({
   ...authConfig,
   // 12 h: acota el JWT stale. La revalidación viva está en
-  // `requireSesionVigente()` (activo + rol + tienda desde la DB en cada
-  // lectura/página/export). No se agregó `sessionVersion` al schema para
-  // no forzar migración en producción; con la revalidación DB el JWT
-  // deja de ser la fuente de verdad del rol y del estado activo.
+  // `requireSesionVigente()` (activo + rol + tienda + contraseña desde la DB
+  // en cada lectura/página/export). No se agregó `sessionVersion` al schema
+  // para no forzar migración en producción: `huellaClave` cumple ese papel.
   session: { strategy: "jwt", maxAge: 12 * 60 * 60 },
   providers: [
     Credentials({
@@ -48,6 +49,9 @@ export const { auth, handlers, signIn, signOut } = NextAuth({
         token.uid = user.id as string;
         token.role = user.role;
         token.tiendaId = (user as { tiendaId?: string }).tiendaId;
+        // Solo al iniciar sesión: si `trigger: "update"` la refrescara, una
+        // sesión vieja podría revalidarse sola con un POST a /api/auth/session.
+        token.huellaClave = user.huellaClave;
       }
       return token;
     },
@@ -55,9 +59,11 @@ export const { auth, handlers, signIn, signOut } = NextAuth({
       const uid = token.uid as string | undefined;
       const role = token.role as AppRole | undefined;
       const tiendaId = token.tiendaId as string | undefined;
+      const huellaClave = token.huellaClave as string | undefined;
       if (uid) session.user.id = uid;
       if (role) session.user.role = role;
       if (tiendaId) session.user.tiendaId = tiendaId;
+      if (huellaClave) session.user.huellaClave = huellaClave;
       return session;
     },
   },

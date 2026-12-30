@@ -4,7 +4,7 @@
  * y disparar toasts sin volver a mostrarlos en cada render.
  */
 export type ActionState =
-  | { ok: true; ts: number; error?: undefined }
+  | { ok: true; ts: number; error?: undefined; field?: undefined }
   | { ok: false; error: string; field?: string; ts: number };
 
 export function okState(): ActionState {

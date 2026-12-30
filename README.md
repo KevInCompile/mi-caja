@@ -113,7 +113,7 @@ src/
       deudas/                        deudas (plata que la caja debe, solo ADMIN)
       proveedores/                   CRUD de proveedores
       usuarios/                      CRUD de usuarios (solo ADMIN)
-      configuracion/                 dia de corte del periodo contable
+      configuracion/                 dia de corte, Telegram y contraseña propia
   components/                        shadcn/ui + filtros compartidos + theme provider
   lib/
     db.ts                            singleton Prisma
@@ -205,6 +205,7 @@ siempre produce los mismos números.
 | Ver pedidos (nota)                    |   ✓   |   ✗    |
 | Ver / gestionar deudas               |   ✓   |   ✗    |
 | Configurar el día de corte            |   ✓   |   ✗    |
+| Cambiar la contraseña propia          |   ✓   |   ✗    |
 
 El proxy (`src/proxy.ts`) bloquea `/retiros`, `/pedidos`, `/proveedores`,
 `/deudas`, `/usuarios` y `/configuracion` para el cajero y lo manda a

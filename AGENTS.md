@@ -15,6 +15,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 - **Next.js 16**: usar `proxy.ts` (NO `middleware.ts`). Función `proxy` exportada. APIs async (`await params`, `await searchParams`).
 - **Tailwind 4** con preset **shadcn nova** (Base UI, no Radix). Button NO tiene `asChild` — usar `buttonVariants({ variant: "default" })` con `<Link>` o `render`.
 - **NextAuth v5** (Auth.js beta). Config en `src/auth.ts`, route handler en `src/app/api/auth/[...nextauth]/route.ts`, server actions importan `signIn`/`signOut` de `@/auth`.
+- **Sesiones y contraseña**: el JWT lleva `huellaClave` (huella del hash vigente al iniciar sesión) y `cargarUsuarioVigente` la compara con la DB. Cambiar `passwordHash` cierra todas las sesiones de ese usuario; `cambiarContrasenaAction` renueva la actual con `signIn`.
 - **Prisma 6** (no 7/8). Client singleton en `src/lib/db.ts`. Enums: `Role`, `PagadoCon`, `SaleDe`.
 - **Fechas siempre en UTC** (`src/lib/dates.ts`) para evitar saltos por zona horaria. Los seriales del Excel se convierten con `excelSerialToDate(serial)`.
 - **Server actions** en `src/server/actions/<entidad>.ts`. Exportan funciones `useActionState`-friendly que devuelven `{ ok?: true, error?: string }`.

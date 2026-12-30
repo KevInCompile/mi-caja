@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import { createElement } from "react";
+import { huellaDeClave } from "@/lib/huella-clave";
 
 /**
  * AppSec fase 2 (M1–M4, M6–M8) + polish de invalidar-sesión.
@@ -114,6 +115,7 @@ const FILA_ACTIVA = {
   email: "admin@ejemplo.com",
   activo: true,
   tiendaId: "tienda-1",
+  passwordHash: "hash-vigente",
 };
 
 beforeEach(async () => {
@@ -411,6 +413,7 @@ describe("M3 sanitizarRutaRedirect", () => {
         id: "user-1",
         role: "ADMIN",
         tiendaId: "tienda-1",
+        huellaClave: huellaDeClave("hash-vigente"),
         email: "admin@ejemplo.com",
       },
     });
@@ -592,7 +595,7 @@ describe("M8 Telegram vinculoDelChat y revocación", () => {
 
   it("toggleUsuarioAction revoca vínculos al desactivar", async () => {
     authMock.mockResolvedValue({
-      user: { id: "admin-1", role: "ADMIN", tiendaId: "tienda-1" },
+      user: { id: "admin-1", role: "ADMIN", tiendaId: "tienda-1", huellaClave: huellaDeClave("hash-vigente") },
     });
     const adminFila = {
       id: "admin-1",
@@ -601,6 +604,7 @@ describe("M8 Telegram vinculoDelChat y revocación", () => {
       email: "admin@ejemplo.com",
       activo: true,
       tiendaId: "tienda-1",
+      passwordHash: "hash-vigente",
     };
     userFindUnique.mockImplementation(async (args: { where: { id: string } }) => {
       if (args.where.id === "admin-1") return adminFila;
@@ -635,7 +639,7 @@ describe("M8 Telegram vinculoDelChat y revocación", () => {
 describe("GET /api/auth/invalidar-sesion guarda sesión activa", () => {
   it("si el usuario está vigente, redirige a / sin signOut ni borrar cookies", async () => {
     authMock.mockResolvedValue({
-      user: { id: "user-1", role: "ADMIN", tiendaId: "tienda-1" },
+      user: { id: "user-1", role: "ADMIN", tiendaId: "tienda-1", huellaClave: huellaDeClave("hash-vigente") },
     });
     userFindUnique.mockResolvedValue(FILA_ACTIVA);
 
@@ -652,7 +656,7 @@ describe("GET /api/auth/invalidar-sesion guarda sesión activa", () => {
 
   it("si el usuario está inactivo, sigue limpiando cookies y manda al login", async () => {
     authMock.mockResolvedValue({
-      user: { id: "user-1", role: "ADMIN", tiendaId: "tienda-1" },
+      user: { id: "user-1", role: "ADMIN", tiendaId: "tienda-1", huellaClave: huellaDeClave("hash-vigente") },
     });
     userFindUnique.mockResolvedValue({ ...FILA_ACTIVA, activo: false });
 
