@@ -9,7 +9,7 @@ y este proyecto adhiere a [Semantic Versioning](https://semver.org/lang/es/).
 
 ### Añadido
 
-- Tarjeta «Contraseña» en Configuración: el usuario cambia su propia
+- Tarjeta «Contraseña» en Configuración: el administrador cambia su propia
   contraseña confirmando la actual, con errores en el formulario y límite
   de intentos.
 
@@ -20,6 +20,8 @@ y este proyecto adhiere a [Semantic Versioning](https://semver.org/lang/es/).
   todos los usuarios deben iniciar sesión una vez.
 - Las contraseñas nuevas de más de 72 bytes se rechazan: bcrypt ignora lo
   que pasa de ese largo.
+- Solo un administrador puede cambiar su contraseña. Un cajero recibe un
+  rechazo genérico y el hash no cambia.
 
 ## [1.3.2] - 2026-12-27
 
