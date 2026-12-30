@@ -41,7 +41,11 @@ export async function cambiarContrasenaAction(
   _prev: ContrasenaState,
   formData: FormData,
 ): Promise<ContrasenaState> {
-  const { id } = await requireValidUser();
+  const user = await requireValidUser();
+  if (user.role !== "ADMIN") {
+    return errState("No tiene permisos para realizar esta acción.");
+  }
+  const { id } = user;
 
   const parsed = schema.safeParse({
     actual: formData.get("actual")?.toString() ?? "",

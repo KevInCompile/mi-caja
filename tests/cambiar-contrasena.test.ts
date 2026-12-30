@@ -176,6 +176,17 @@ describe("cambiarContrasenaAction rechaza", () => {
     expect(userUpdateMany).not.toHaveBeenCalled();
   });
 
+  it("a un cajero, sin cambiar el hash", async () => {
+    usuarios.set("caro", usuario("caro", "CAJERO"));
+    sesionDe("caro");
+    expect(await cambiar({ actual: "otra-clave-9" })).toMatchObject({
+      ok: false,
+      error: "No tiene permisos para realizar esta acción.",
+    });
+    expect(userUpdateMany).not.toHaveBeenCalled();
+    expect(usuarios.get("caro")!.passwordHash).toBe(HASH_ACTUAL);
+  });
+
   it("los intentos por encima del límite, aunque la contraseña sea correcta", async () => {
     for (let i = 0; i < LIMITES.cambiarContrasena.max; i++) {
       await cambiar({ actual: "otra-clave-9" });
@@ -236,12 +247,6 @@ describe("cambiarContrasenaAction con datos válidos", () => {
     await cambiarOk({ id: "beto", userId: "beto" });
     expect(usuarios.get("beto")!.passwordHash).toBe(HASH_ACTUAL);
     expect(usuarios.get("ana")!.passwordHash).not.toBe(HASH_ACTUAL);
-  });
-
-  it("también sirve para un cajero", async () => {
-    usuarios.set("caro", usuario("caro", "CAJERO"));
-    sesionDe("caro");
-    await cambiarOk();
   });
 
   it("mantiene la sesión actual y vence las demás", async () => {
