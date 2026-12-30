@@ -5,6 +5,20 @@ Todos los cambios notables de este proyecto se documentan en este archivo.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/),
 y este proyecto adhiere a [Semantic Versioning](https://semver.org/lang/es/).
 
+## [1.4.0] - 2026-12-30
+
+### Añadido
+
+- Tarjeta «Contraseña» en Configuración: el usuario cambia su propia
+  contraseña confirmando la actual, con errores en el formulario y límite
+  de intentos.
+
+### Seguridad
+
+- Cambiar la contraseña cierra las demás sesiones de la cuenta; la sesión
+  desde la que se hizo el cambio sigue abierta. Al desplegar esta versión,
+  todos los usuarios deben iniciar sesión una vez.
+
 ## [1.3.2] - 2026-12-27
 
 ### Corregido

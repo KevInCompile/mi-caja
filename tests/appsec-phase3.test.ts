@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { huellaDeClave } from "@/lib/huella-clave";
 
 /**
  * AppSec fase 3 (B1–B7, I2).
@@ -125,6 +126,7 @@ const FILA_ADMIN = {
   email: "admin@ejemplo.com",
   activo: true,
   tiendaId: "tienda-1",
+  passwordHash: "hash-vigente",
 };
 
 beforeEach(async () => {
@@ -290,6 +292,7 @@ describe("B4 restaurarGastoAction / restaurarRetiroAction validan snapshot", () 
         id: "user-1",
         role: "ADMIN",
         tiendaId: "tienda-1",
+        huellaClave: huellaDeClave("hash-vigente"),
         email: "admin@ejemplo.com",
       },
     });
@@ -405,6 +408,7 @@ describe("B5 zod string .max bounds", () => {
         id: "user-1",
         role: "ADMIN",
         tiendaId: "tienda-1",
+        huellaClave: huellaDeClave("hash-vigente"),
         email: "admin@ejemplo.com",
       },
     });

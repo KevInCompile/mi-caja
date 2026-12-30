@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/db";
 import { normalizarDiaCorte } from "@/lib/dates";
+import { huellaDeClave } from "@/lib/huella-clave";
 
 export type AppRole = "ADMIN" | "CAJERO";
 
@@ -13,8 +14,9 @@ export type AppRole = "ADMIN" | "CAJERO";
  * El JWT puede quedar desactualizado si el admin desactiva al usuario o le
  * cambia el rol: por eso las lecturas y páginas críticas revalidan contra
  * la DB en cada request. No hace falta un `sessionVersion` en el schema —
- * esta revalidación + `session.maxAge` de 12 h cierran la ventana del JWT
- * stale sin migración en producción.
+ * esta revalidación (que incluye la huella de la contraseña) +
+ * `session.maxAge` de 12 h cierran la ventana del JWT stale sin migración
+ * en producción.
  */
 export type SesionVigente = {
   userId: string;
@@ -60,11 +62,15 @@ export const cargarUsuarioVigente = cache(async (): Promise<CargaUsuario> => {
       email: true,
       activo: true,
       tiendaId: true,
+      passwordHash: true,
     },
   });
 
   if (!user) return { estado: "expirada" };
   if (!user.activo) return { estado: "inactiva" };
+  if (session.user.huellaClave !== huellaDeClave(user.passwordHash)) {
+    return { estado: "expirada" };
+  }
 
   return {
     estado: "ok",
@@ -86,8 +92,9 @@ function redirectInvalidarSesion(reason: "inactive" | "expired"): never {
 }
 
 /**
- * Revalida la sesión contra la DB. Rechaza JWT de usuarios borrados o con
- * `activo = false`. Devuelve `userId`, `tiendaId` y `rol` frescos de la DB.
+ * Revalida la sesión contra la DB. Rechaza JWT de usuarios borrados, con
+ * `activo = false` o emitidos antes del último cambio de contraseña.
+ * Devuelve `userId`, `tiendaId` y `rol` frescos de la DB.
  */
 export async function requireSesionVigente(): Promise<SesionVigente> {
   const carga = await cargarUsuarioVigente();
