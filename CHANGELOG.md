@@ -5,6 +5,24 @@ Todos los cambios notables de este proyecto se documentan en este archivo.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/),
 y este proyecto adhiere a [Semantic Versioning](https://semver.org/lang/es/).
 
+## [1.4.0] - 2026-12-30
+
+### Añadido
+
+- Tarjeta «Contraseña» en Configuración: el administrador cambia su propia
+  contraseña confirmando la actual, con errores en el formulario y límite
+  de intentos.
+
+### Seguridad
+
+- Cambiar la contraseña cierra las demás sesiones de la cuenta; la sesión
+  desde la que se hizo el cambio sigue abierta. Al desplegar esta versión,
+  todos los usuarios deben iniciar sesión una vez.
+- Las contraseñas nuevas de más de 72 bytes se rechazan: bcrypt ignora lo
+  que pasa de ese largo.
+- Solo un administrador puede cambiar su contraseña. Un cajero recibe un
+  rechazo genérico y el hash no cambia.
+
 ## [1.3.2] - 2026-12-27
 
 ### Corregido

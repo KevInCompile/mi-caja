@@ -3,6 +3,7 @@ import { CredentialsSignin } from "next-auth";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { ipDesdeRequest } from "@/lib/client-ip";
+import { huellaDeClave } from "@/lib/huella-clave";
 import { checkRateLimit, LIMITES } from "@/lib/rate-limit";
 
 type AppRole = "ADMIN" | "CAJERO";
@@ -53,6 +54,7 @@ export async function autorizarCredenciales(
   name: string;
   role: AppRole;
   tiendaId: string;
+  huellaClave: string;
 } | null> {
   const parsed = credentialsSchema.safeParse(raw);
   if (!parsed.success) return null;
@@ -82,5 +84,6 @@ export async function autorizarCredenciales(
     name: user.nombre,
     role: user.role,
     tiendaId: user.tiendaId,
+    huellaClave: huellaDeClave(user.passwordHash),
   };
 }

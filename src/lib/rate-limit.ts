@@ -1,7 +1,7 @@
 /**
  * Rate limiter en memoria, por proceso.
  *
- * Sirve para login, registro y vinculación de Telegram en un solo nodo
+ * Sirve para login, registro, cambio de contraseña y vinculación de Telegram en un solo nodo
  * (Vercel serverless / un worker). No es un candado distribuido: si hace
  * falta limitar entre instancias, hay que pasar a Redis/Upstash.
  *
@@ -94,5 +94,6 @@ export function checkRateLimit(
 export const LIMITES = {
   login: { max: 10, windowMs: 15 * 60_000 },
   registro: { max: 5, windowMs: 15 * 60_000 },
+  cambiarContrasena: { max: 10, windowMs: 15 * 60_000 },
   vincularChat: { max: 10, windowMs: 15 * 60_000 },
 } as const;

@@ -17,13 +17,20 @@ import { PageHeading } from "@/components/page-heading";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { AppVersion } from "@/components/app-version";
 import { DiaCorteForm } from "./configuracion-view";
+import { ContrasenaForm } from "./contrasena-form";
+import { ContrasenaActualizada } from "./contrasena-actualizada";
 import { etiquetaPeriodo, periodoKeyDe } from "@/lib/dates";
 
 const PESTANA =
   "h-auto! flex-none rounded-none border-0 bg-transparent! px-4 py-3 text-sm shadow-none! after:inset-x-0! after:-bottom-px! after:z-10 after:h-0.5! after:opacity-0 data-active:bg-transparent! data-active:shadow-none! data-active:after:opacity-100 dark:data-active:border-transparent dark:data-active:bg-transparent!";
 
-export default async function ConfiguracionPage() {
+export default async function ConfiguracionPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ contrasena?: string }>;
+}) {
   await requireAdminPage();
+  const { contrasena } = await searchParams;
   const [tienda, user] = await Promise.all([requireTienda(), requireValidUser()]);
   const { diaCorte } = tienda;
 
@@ -103,6 +110,20 @@ export default async function ConfiguracionPage() {
             </CardContent>
           </TabsContent>
         </Tabs>
+      </Card>
+
+      {contrasena === "actualizada" ? <ContrasenaActualizada /> : null}
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Contraseña</CardTitle>
+          <CardDescription>
+            Al cambiarla, su cuenta se cierra en los demás dispositivos.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <ContrasenaForm />
+        </CardContent>
       </Card>
 
       <Card>

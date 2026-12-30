@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import { createElement } from "react";
+import { huellaDeClave } from "@/lib/huella-clave";
 
 /**
  * Comportamiento de la revalidación de sesión contra la DB (A1) y del
@@ -26,6 +27,10 @@ vi.mock("react", async (importOriginal) => {
 vi.mock("@/auth", () => ({
   auth: authMock,
   signOut: signOutMock,
+}));
+
+vi.mock("@/lib/renovar-sesion", () => ({
+  huellaDelJwt: async () => huellaDeClave("hash-vigente"),
 }));
 
 vi.mock("@/lib/db", () => ({
@@ -85,6 +90,7 @@ const JWT_ADMIN = {
     id: "user-1",
     role: "ADMIN" as const,
     tiendaId: "tienda-1",
+    huellaClave: huellaDeClave("hash-vigente"),
     name: "Admin Stale",
     email: "admin@ejemplo.com",
   },
@@ -97,6 +103,7 @@ const FILA_ACTIVA_ADMIN = {
   email: "admin@ejemplo.com",
   activo: true,
   tiendaId: "tienda-1",
+  passwordHash: "hash-vigente",
 };
 
 const FILA_INACTIVA = { ...FILA_ACTIVA_ADMIN, activo: false };
@@ -152,6 +159,7 @@ describe("requireSesionVigente / requireTiendaId / requireAdminPage", () => {
         id: "user-1",
         role: "ADMIN",
         tiendaId: "tienda-jwt-stale",
+        huellaClave: huellaDeClave("hash-vigente"),
         name: "Stale",
         email: "a@b.com",
       },
@@ -232,6 +240,7 @@ describe("GET /api/exportar", () => {
         id: "user-1",
         role: "CAJERO",
         tiendaId: "tienda-1",
+        huellaClave: huellaDeClave("hash-vigente"),
         name: "Cajero",
         email: "cajero@ejemplo.com",
       },

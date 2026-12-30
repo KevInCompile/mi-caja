@@ -7,6 +7,10 @@ import { redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { ipDelCliente } from "@/lib/client-ip";
 import { checkRateLimit, LIMITES } from "@/lib/rate-limit";
+import {
+  contrasenaExcedeBcrypt,
+  MENSAJE_CONTRASENA_LARGA,
+} from "@/lib/contrasena";
 import { errState, type ActionState } from "./_state";
 
 export type RegistroState = ActionState;
@@ -64,6 +68,9 @@ export async function registroAction(
   const parsed = schema.safeParse({ email, password, nombre, nombreTienda, slug });
   if (!parsed.success) {
     return errState(parsed.error.issues[0]?.message ?? "Datos inválidos.");
+  }
+  if (contrasenaExcedeBcrypt(parsed.data.password)) {
+    return errState(MENSAJE_CONTRASENA_LARGA);
   }
 
   // bcrypt siempre, antes de mirar unicidad: mismo costo de tiempo si el

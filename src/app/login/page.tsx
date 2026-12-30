@@ -24,11 +24,12 @@ type Props = {
     expired?: string;
     inactive?: string;
     registrado?: string;
+    contrasena?: string;
   }>;
 };
 
 export default async function LoginPage({ searchParams }: Props) {
-  const { from, expired, inactive, registrado } = await searchParams;
+  const { from, expired, inactive, registrado, contrasena } = await searchParams;
   const destino = sanitizarRutaRedirect(from);
   // Solo redirigir si el usuario sigue válido en la DB. Un JWT de usuario
   // desactivado/borrado no debe botar a `/` (eso arma el bucle con el layout).
@@ -39,7 +40,7 @@ export default async function LoginPage({ searchParams }: Props) {
 
   const notice =
     expired === "1" || carga.estado === "expirada"
-      ? "Su sesión quedó desactualizada (la base de datos fue reiniciada). Vuelva a iniciar sesión."
+      ? "Su sesión quedó desactualizada. Vuelva a iniciar sesión."
       : inactive === "1" || carga.estado === "inactiva"
         ? "Su usuario fue desactivado. Contacte al administrador."
         : null;
@@ -62,6 +63,12 @@ export default async function LoginPage({ searchParams }: Props) {
           {registrado === "1" ? (
             <div className="mb-6">
               <AvisoHoja>Cuenta creada con éxito. Inicie sesión.</AvisoHoja>
+            </div>
+          ) : null}
+
+          {contrasena === "1" ? (
+            <div className="mb-6">
+              <AvisoHoja>Contraseña actualizada. Inicie sesión.</AvisoHoja>
             </div>
           ) : null}
 
