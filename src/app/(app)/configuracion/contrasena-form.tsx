@@ -13,7 +13,7 @@ const INITIAL: ContrasenaState = { ok: true, ts: 0 };
 
 const CAMPOS = [
   { name: "actual", label: "Contraseña actual", autoComplete: "current-password" },
-  { name: "nueva", label: "Nueva contraseña", autoComplete: "new-password", ayuda: "Mínimo 8 caracteres." },
+  { name: "nueva", label: "Nueva contraseña", autoComplete: "new-password", ayuda: "Mínimo 8 caracteres y máximo 72 bytes." },
   { name: "confirmacion", label: "Confirmar nueva contraseña", autoComplete: "new-password" },
 ];
 

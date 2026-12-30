@@ -29,6 +29,10 @@ vi.mock("@/auth", () => ({
   signOut: signOutMock,
 }));
 
+vi.mock("@/lib/renovar-sesion", () => ({
+  huellaDelJwt: async () => huellaDeClave("hash-vigente"),
+}));
+
 vi.mock("@/lib/db", () => ({
   prisma: {
     user: { findUnique: userFindUnique },

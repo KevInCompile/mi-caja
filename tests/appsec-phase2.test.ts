@@ -33,6 +33,10 @@ vi.mock("@/auth", () => ({
   signIn: signInMock,
 }));
 
+vi.mock("@/lib/renovar-sesion", () => ({
+  huellaDelJwt: async () => huellaDeClave("hash-vigente"),
+}));
+
 vi.mock("next-auth", () => {
   class AuthError extends Error {
     type: string;
