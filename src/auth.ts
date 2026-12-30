@@ -11,7 +11,6 @@ declare module "next-auth" {
       id: string;
       role: AppRole;
       tiendaId: string;
-      huellaClave: string;
     } & DefaultSession["user"];
   }
   interface User {
@@ -59,11 +58,9 @@ export const { auth, handlers, signIn, signOut } = NextAuth({
       const uid = token.uid as string | undefined;
       const role = token.role as AppRole | undefined;
       const tiendaId = token.tiendaId as string | undefined;
-      const huellaClave = token.huellaClave as string | undefined;
       if (uid) session.user.id = uid;
       if (role) session.user.role = role;
       if (tiendaId) session.user.tiendaId = tiendaId;
-      if (huellaClave) session.user.huellaClave = huellaClave;
       return session;
     },
   },

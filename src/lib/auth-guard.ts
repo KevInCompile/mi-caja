@@ -4,7 +4,8 @@ import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/db";
 import { normalizarDiaCorte } from "@/lib/dates";
-import { huellaDeClave } from "@/lib/huella-clave";
+import { huellaCoincide, huellaDeClave } from "@/lib/huella-clave";
+import { huellaDelJwt } from "@/lib/renovar-sesion";
 
 export type AppRole = "ADMIN" | "CAJERO";
 
@@ -68,7 +69,7 @@ export const cargarUsuarioVigente = cache(async (): Promise<CargaUsuario> => {
 
   if (!user) return { estado: "expirada" };
   if (!user.activo) return { estado: "inactiva" };
-  if (session.user.huellaClave !== huellaDeClave(user.passwordHash)) {
+  if (!huellaCoincide(await huellaDelJwt(), huellaDeClave(user.passwordHash))) {
     return { estado: "expirada" };
   }
 

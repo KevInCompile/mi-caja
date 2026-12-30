@@ -5,6 +5,10 @@ import { hash } from "bcryptjs";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { requireAdmin, requireTiendaId } from "@/lib/auth-guard";
+import {
+  contrasenaExcedeBcrypt,
+  MENSAJE_CONTRASENA_LARGA,
+} from "@/lib/contrasena";
 import { revocarVinculosTelegramDeUsuario } from "@/server/telegram-vinculo";
 import { okState, errState, type ActionState } from "./_state";
 
@@ -30,6 +34,9 @@ export async function crearUsuarioAction(
     role: formData.get("role")?.toString() ?? "CAJERO",
   });
   if (!parsed.success) return errState("Datos inválidos. Revise los campos.");
+  if (contrasenaExcedeBcrypt(parsed.data.password)) {
+    return errState(MENSAJE_CONTRASENA_LARGA);
+  }
 
   const passwordHash = await hash(parsed.data.password, 10);
 

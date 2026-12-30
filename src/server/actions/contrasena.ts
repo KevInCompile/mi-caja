@@ -1,18 +1,23 @@
 "use server";
 
 import { compare, hash } from "bcryptjs";
-import { AuthError } from "next-auth";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { signIn } from "@/auth";
 import { requireValidUser } from "@/lib/auth-guard";
+import {
+  contrasenaExcedeBcrypt,
+  MENSAJE_CONTRASENA_LARGA,
+} from "@/lib/contrasena";
 import { prisma } from "@/lib/db";
+import { huellaDeClave } from "@/lib/huella-clave";
 import { checkRateLimit, LIMITES } from "@/lib/rate-limit";
+import { renovarSesionActual } from "@/lib/renovar-sesion";
 import { errState, type ActionState } from "./_state";
 
 export type ContrasenaState = ActionState;
 
 const ERROR_ACTUAL = "La contraseña actual no es correcta";
+const ERROR_GENERICO = "No se pudo cambiar la contraseña. Intente de nuevo.";
 
 const schema = z
   .object({
@@ -36,7 +41,7 @@ export async function cambiarContrasenaAction(
   _prev: ContrasenaState,
   formData: FormData,
 ): Promise<ContrasenaState> {
-  const { id, email } = await requireValidUser();
+  const { id } = await requireValidUser();
 
   const parsed = schema.safeParse({
     actual: formData.get("actual")?.toString() ?? "",
@@ -48,6 +53,9 @@ export async function cambiarContrasenaAction(
     return errState(message, path[0]?.toString());
   }
   const { actual, nueva } = parsed.data;
+  if (contrasenaExcedeBcrypt(nueva)) {
+    return errState(MENSAJE_CONTRASENA_LARGA, "nueva");
+  }
 
   const limite = checkRateLimit(
     `cambiar-contrasena:${id}`,
@@ -60,29 +68,38 @@ export async function cambiarContrasenaAction(
     );
   }
 
-  const { passwordHash } = await prisma.user.findUniqueOrThrow({
-    where: { id },
-    select: { passwordHash: true },
-  });
-  if (!(await compare(actual, passwordHash))) {
-    return errState(ERROR_ACTUAL, "actual");
-  }
+  let nuevoHash: string;
+  try {
+    const fila = await prisma.user.findUnique({
+      where: { id },
+      select: { passwordHash: true, activo: true },
+    });
+    if (!fila?.activo) return errState(ERROR_GENERICO);
+    if (!(await compare(actual, fila.passwordHash))) {
+      return errState(ERROR_ACTUAL, "actual");
+    }
 
-  await prisma.user.update({
-    where: { id },
-    data: { passwordHash: await hash(nueva, 10) },
-  });
+    nuevoHash = await hash(nueva, 10);
+    const actualizado = await prisma.user.updateMany({
+      where: { id, passwordHash: fila.passwordHash, activo: true },
+      data: { passwordHash: nuevoHash },
+    });
+    if (actualizado.count === 0) return errState(ERROR_GENERICO);
+  } catch {
+    return errState(ERROR_GENERICO);
+  }
 
   // El cambio invalida todos los JWT anteriores, incluido el de esta sesión.
-  // Hay que renovar la cookie y redirigir: si la acción solo devolviera ok,
-  // Next volvería a renderizar /configuracion con el JWT viejo y mandaría
-  // al usuario a invalidar-sesion.
+  // La cookie se reescribe acá: un signIn pasaría por el límite del login y,
+  // si ese límite ya está agotado, el cambio quedaría guardado y el usuario
+  // terminaría en /login.
+  let renovada = false;
   try {
-    await signIn("credentials", { email, password: nueva, redirect: false });
-  } catch (e) {
-    if (!(e instanceof AuthError)) throw e;
-    redirect("/login?contrasena=1");
+    renovada = await renovarSesionActual(huellaDeClave(nuevoHash));
+  } catch {
+    renovada = false;
   }
+  if (!renovada) redirect("/login?contrasena=1");
 
   redirect("/configuracion?contrasena=actualizada");
 }

@@ -18,6 +18,8 @@ y este proyecto adhiere a [Semantic Versioning](https://semver.org/lang/es/).
 - Cambiar la contraseña cierra las demás sesiones de la cuenta; la sesión
   desde la que se hizo el cambio sigue abierta. Al desplegar esta versión,
   todos los usuarios deben iniciar sesión una vez.
+- Las contraseñas nuevas de más de 72 bytes se rechazan: bcrypt ignora lo
+  que pasa de ese largo.
 
 ## [1.3.2] - 2026-12-27
 

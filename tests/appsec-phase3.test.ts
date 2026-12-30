@@ -34,6 +34,10 @@ vi.mock("@/auth", () => ({
   signIn: vi.fn(),
 }));
 
+vi.mock("@/lib/renovar-sesion", () => ({
+  huellaDelJwt: async () => huellaDeClave("hash-vigente"),
+}));
+
 vi.mock("next-auth", () => {
   class AuthError extends Error {
     type: string;
@@ -571,6 +575,35 @@ describe("B7 registroAction respuesta genérica", () => {
     if (r.ok) return;
     expect(r.error).toBe(MENSAJE_GENERICO);
     expect(hashMock).toHaveBeenCalled();
+  });
+
+  it("rechaza una contraseña de más de 72 bytes antes de hashear", async () => {
+    const { registroAction } = await import("@/server/actions/registro");
+    const larga = "á".repeat(37);
+    const r = await registroAction({ ok: true, ts: 0 }, fdRegistro({ password: larga }));
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.error).toBe("La contraseña no puede superar 72 bytes.");
+    expect(hashMock).not.toHaveBeenCalled();
+    expect(transactionMock).not.toHaveBeenCalled();
+  });
+});
+
+describe("crearUsuarioAction y el tope de bcrypt", () => {
+  it("rechaza una contraseña de más de 72 bytes", async () => {
+    authMock.mockResolvedValue({
+      user: { id: "user-1", role: "ADMIN", tiendaId: "tienda-1", email: "admin@ejemplo.com" },
+    });
+    userFindUnique.mockResolvedValue(FILA_ADMIN);
+    const { crearUsuarioAction } = await import("@/server/actions/usuarios");
+    const fd = new FormData();
+    fd.set("email", "nuevo@ejemplo.com");
+    fd.set("nombre", "Nuevo");
+    fd.set("password", "á".repeat(37));
+    fd.set("role", "CAJERO");
+    const r = await crearUsuarioAction({ ok: true, ts: 0 }, fd);
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.error).toBe("La contraseña no puede superar 72 bytes.");
+    expect(userCreate).not.toHaveBeenCalled();
   });
 });
 
