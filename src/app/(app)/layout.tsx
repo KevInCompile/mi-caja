@@ -59,7 +59,7 @@ export default async function AppLayout({
     select: { nombre: true, diaCorte: true, direccion: true },
   });
   const nombreTienda = tienda?.nombre ?? "";
-  const detalleTienda = tienda?.direccion?.trim() || "Su minimarket";
+  const detalleTienda = tienda?.direccion?.trim() || "Su tienda";
   const diaCorte = normalizarDiaCorte(tienda?.diaCorte);
 
   const mesesConDatos = await obtenerMesesConDatos(sesion.tiendaId, diaCorte);

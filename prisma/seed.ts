@@ -1,5 +1,5 @@
 /**
- * Seed de minimarket.
+ * Seed de Mi Caja.
  *
  * Uso:
  *   pnpm db:seed                    genera datos de prueba (12 meses)

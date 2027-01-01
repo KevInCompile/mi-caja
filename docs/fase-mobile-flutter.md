@@ -160,8 +160,8 @@ Firmado con `AUTH_SECRET` (misma que NextAuth), HS256, expiración 30 días.
 #### Setup
 
 ```bash
-flutter create minimarket
-cd minimarket
+flutter create mi_caja
+cd mi_caja
 flutter pub add dio flutter_secure_storage json_annotation
 flutter pub add --dev build_runner json_serializable
 ```

@@ -1,5 +1,5 @@
 /**
- * Motor de cálculo de minimarket.
+ * Motor de cálculo de Mi Caja.
  *
  * Reglas de negocio (copiadas del Excel Control_Caja):
  *
