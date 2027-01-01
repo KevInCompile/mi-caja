@@ -5,6 +5,15 @@ Todos los cambios notables de este proyecto se documentan en este archivo.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/),
 y este proyecto adhiere a [Semantic Versioning](https://semver.org/lang/es/).
 
+## [1.5.0] - 2027-01-01
+
+### Cambiado
+
+- El nombre visible de la app queda unificado en «Mi Caja»: el bot de
+  Telegram se presenta así, el subtítulo de la tienda sin dirección dice
+  «Su tienda», y los comentarios y el plan de la app móvil dejan de usar
+  el nombre anterior del proyecto.
+
 ## [1.4.0] - 2026-12-30
 
 ### Añadido

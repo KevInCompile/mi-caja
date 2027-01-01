@@ -41,7 +41,7 @@ import {
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
-const AYUDA = `Hola. Soy el bot del minimarket.
+const AYUDA = `Hola. Soy el bot de Mi Caja.
 
 Envíeme la foto del día: la planilla, el cierre, una factura o un recibo.
 Le propongo los gastos, los retiros, la transferencia y el cierre de caja.

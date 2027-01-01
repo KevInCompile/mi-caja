@@ -1,4 +1,4 @@
-// Prisma schema para minimarket
+// Prisma schema para Mi Caja
 
 generator client {
   provider = "prisma-client-js"

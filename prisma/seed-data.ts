@@ -1,5 +1,5 @@
 /**
- * Generador de datos de prueba para minimarket.
+ * Generador de datos de prueba para Mi Caja.
  *
  * Todo es determinista: con la misma semilla y el mismo rango de fechas
  * produce exactamente los mismos datos. Asi el seed se puede correr
